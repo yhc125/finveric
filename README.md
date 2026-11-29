@@ -165,7 +165,8 @@ npm run dev
 ### 개발
 
 - 시연 전에는 [QA 체크리스트](docs/qa/README.md#체크리스트)로 화면을 점검하고 [날짜별 기록](docs/qa/README.md#날짜별-기록)에 결과를 남긴다.
-- `main` 브랜치에 커밋하고 push한다. 검사는 로컬에서 `npm run contracts:test`, `npm test`, `npm run build`로 돌린다. GitHub Actions 검사(증명 키 생성, 원장 검사, 통합 검사, 빌드)는 지금 자동으로 돌리지 않는다. 필요하면 Actions 탭에서 수동으로 실행한다.
+- PR을 올릴 때는 [기여 가이드](CONTRIBUTING.md)를 따른다.
+- 변경을 직접 반영할 때는 `main` 브랜치에 커밋하고 push한다. 검사는 로컬에서 `npm run contracts:test`, `npm test`, `npm run build`로 돌린다. GitHub Actions 검사(증명 키 생성, 원장 검사, 통합 검사, 빌드)는 지금 자동으로 돌리지 않는다. 필요하면 Actions 탭에서 수동으로 실행한다.
 - 되돌리기 어렵고, 맥락 없이는 의아하고, 대안 중에 고른 결정만 [결정 기록(ADR)](docs/adr/)으로 남긴다. 기준은 [docs/AGENTS.md](docs/AGENTS.md#adr)에 있다.
 - 영역별 작업 규칙은 각 폴더의 `AGENTS.md`에 있다.
 
