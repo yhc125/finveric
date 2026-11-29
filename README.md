@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/77fd7db5-8fb3-4cfe-a8da-0db06e161c40
 7. [협업 방식](#-협업-방식)
 8. [구조와 명령어](#-구조와-명령어)
 
-**[최종 제출 자료 7개 항목](docs/team.md#자료-목록)**
+**[최종 제출 자료 7개 항목](docs/submission.md)**
 
 ### 📝 주요 문서
 
@@ -31,7 +31,7 @@ https://github.com/user-attachments/assets/77fd7db5-8fb3-4cfe-a8da-0db06e161c40
 | 개발 | [배포: Vercel·Upstash·Sepolia 순서와 환경 변수](docs/deploy.md)            | 개발       |
 | 발표 | [실행과 시연: 발표 순서, 검증 절차, 복구](docs/runbook.md)                 | 개발, 발표 |
 | 발표 | [QA 체크리스트와 날짜별 기록](docs/qa/README.md)                          | 모두       |
-| 팀   | [팀 운영과 자료 정리: 역할, 자료 위치, 넘겨줄 것](docs/team.md)            | 모두       |
+| 팀   | [개발 계획과 팀원별 기여](docs/team.md), [팀원별 AI 활용 기록](docs/ai-usage.md) | 모두       |
 
 ---
 
@@ -105,7 +105,7 @@ https://github.com/user-attachments/assets/77fd7db5-8fb3-4cfe-a8da-0db06e161c40
 
 ## 👥 팀원 소개
 
-[팀원별 역할과 실제 기여](docs/team.md#역할), [팀원별 AI 활용 기록](docs/team.md#팀원별-ai-활용-기록)을 확인한다.
+[팀원별 역할과 실제 기여](docs/team.md#역할), [팀원별 AI 활용 기록](docs/ai-usage.md)을 확인한다.
 
 ## 🧰 기술 스택
 
@@ -159,7 +159,7 @@ npm run dev
 
 ### 역할 분담
 
-- 팀원별 역할과 발표 자료 위치는 [팀 운영 문서](docs/team.md)에 적는다.
+- 팀원별 역할은 [팀 운영 문서](docs/team.md), 발표 자료 위치는 [최종 제출 자료](docs/submission.md)에 적는다.
 - 팀원은 Docker로 각자 시연 환경을 띄운다. 그림과 캡처는 `docs/assets/`에서 가져다 쓴다.
 
 ### 개발
