@@ -1,6 +1,6 @@
 # 배포
 
-2026-11-12 · 배포 정보의 기준 문서다. 다른 문서는 이 문서를 링크한다.
+2026-11-29 · [공개 시연](https://finveric.vercel.app/)의 배포 구성, 설정 및 재현 절차.
 
 ## 구성
 
@@ -11,25 +11,18 @@
 | 판매 기록 | Upstash Redis | 여러 함수 인스턴스가 같은 기록과 잠금을 쓴다 |
 | 원장 | Sepolia | 컨트랙트 2개. 누구나 같은 원장을 조회한다 |
 
-웹과 API를 같은 도메인에 둔다. 그래서 CORS 설정과 API 주소 환경 변수가 필요 없다. 맥미니나 다른 상시 서버는 필요 없다. 결정 이유는 [ADR 0002](adr/0002-vercel-functions-and-upstash.md)와 [ADR 0003](adr/0003-sepolia-ledger.md)에 있다.
-
-로컬 개발은 그대로다. `npm run dev`는 Anvil, API, 웹(5173)을 실행한다. 로컬 API는 판매 기록을 `.local/`의 파일에 쓴다.
-
-## 현재 상태
-
-- 공개 시연은 Vercel, Upstash Redis, Sepolia를 쓴다.
-- Sepolia 원장의 [공개 배포 설정](../deploy/sepolia/deployment.json)과 증명 파일은 `deploy/sepolia/`에 있다.
+웹과 API는 같은 도메인을 쓴다. 로컬 Anvil과 파일 저장소 실행은 [실행과 시연](runbook.md#실행)을 따른다. 구성 결정은 [ADR 0002](adr/0002-vercel-functions-and-upstash.md)와 [ADR 0003](adr/0003-sepolia-ledger.md)에 있다.
 
 ## Sepolia 계약과 재현
 
-체인 ID는 11155111이다. Etherscan 계약 탭에서는 두 계약의 소스 인증이 표시되지 않는다. 배포 소스, 설정과 아래 거래로 코드를 대조할 수 있다.
+Sepolia 체인 ID는 11155111이다. [공개 배포 설정](../deploy/sepolia/deployment.json)은 두 계약의 주소, 시작 블록, 배포 코드와 증명 키의 해시를 담는다. Etherscan 계약 탭에서는 두 계약의 소스 인증이 표시되지 않았다. 아래 절차와 배포 거래로 코드를 대조한다.
 
 | 계약 | 주소 | 소스와 배포 거래 |
 | --- | --- | --- |
 | FundLedger | [`0x2911aac787a7a4bfabcfd50be30a888591850258`](https://sepolia.etherscan.io/address/0x2911aac787a7a4bfabcfd50be30a888591850258#code) | [원장 소스](../contracts/src/FundLedger.sol) · [배포 거래](https://sepolia.etherscan.io/tx/0x8bc83ad50a5a44b083325c392eb22e0a6d6a6a60646de0bcb421d76dd413cfec) |
 | Groth16Verifier | [`0x18dd12f1d5ce7de67b5290c0bde735cb5d6c593f`](https://sepolia.etherscan.io/address/0x18dd12f1d5ce7de67b5290c0bde735cb5d6c593f#code) | [소스 생성용 배포 증명 키](../deploy/sepolia/suitability.zkey) · [배포 거래](https://sepolia.etherscan.io/tx/0xc7a6f328b85296e6a5a86213192de82af429596ea8adfc0f6dbd529989a9e751) |
 
-별도 체크아웃에서 배포본으로 Verifier 소스를 생성한다. [Foundry 설정](../foundry.toml)은 Solidity 0.8.30, 최적화 200회, via IR을 쓴다.
+별도 체크아웃에서 [배포 증명 키](../deploy/sepolia/suitability.zkey)로 Verifier 소스를 생성한다. `npm run zk:setup`으로 새로 만든 키는 기존 배포와 짝이 맞지 않는다. [Foundry 설정](../foundry.toml)은 Solidity 0.8.30, 최적화 200회, via IR을 쓴다.
 
 ```bash
 npm ci
@@ -47,11 +40,15 @@ npm run contracts:build
 
 ### 1. Sepolia 원장
 
+기존 원장을 쓰는 웹·API 배포는 다음 단계부터 진행한다. 원장을 새로 배포할 때만 아래 절차를 쓴다. 새 체크아웃이라면 먼저 `npm ci`를 실행한다.
+
 ```bash
 npm run sepolia:prepare
 ```
 
-`.env.sepolia`가 있으면 기존 키를 유지한다. 출력된 배포 주소에 faucet에서 약 0.03 Sepolia ETH를 받는다. 배포 스크립트가 잔액 0.025 ETH 이상을 확인한다. 배포 뒤 역할 지갑에 테스트 ETH를 보낸다. 판매사는 진단마다 거래를 보내므로 0.006 ETH, 나머지 역할(관리자 승인, 고객, 인프라)은 0.003 ETH씩 받는다. 기존 `.env.sepolia`에 빠진 역할 키가 있으면 `sepolia:prepare`가 더한다.
+`sepolia:prepare`는 `.env.sepolia`의 기존 역할 키를 유지하고 빠진 키만 더한다. 출력된 배포 주소에 테스트 ETH 약 0.03 Sepolia ETH를 충전한다. 배포 스크립트는 배포자 잔액이 0.025 ETH 이상인지 확인한다. 배포 뒤 판매사에 0.006 ETH를 보낸다. 관리자 승인, 고객, 인프라에는 0.003 ETH씩 보낸다.
+
+원장과 증명 키를 함께 준비할 때는 빌드 전에 `npm run zk:setup`을 실행한다. 증명 키를 바꾸거나 새로 만들면 그 키로 생성한 Verifier를 배포해야 한다.
 
 ```bash
 npm run contracts:build
@@ -59,11 +56,11 @@ npm run deploy:sepolia
 npm run release:sepolia
 ```
 
-`release:sepolia`는 `deploy/sepolia/`에 배포본을 만든다. 배포본은 공개 배포 설정, 증명 키(zkey), 회로 WASM이다. 증명 키 지문이 배포한 Verifier와 다르면 만들지 않는다. `main`에서 Vercel 빌드를 재현할 수 있도록 `deploy/sepolia/`를 커밋한다. 증명 키는 증명 생성에 쓰는 공개 파일이다. 개인키와 고객 원본은 넣지 않는다.
+`release:sepolia`는 `deploy/sepolia/`에 공개 배포 설정, 증명 키와 회로 WASM을 쓴다. 배포 설정과 증명 키의 해시가 일치해야 배포본을 만든다. Vercel 빌드는 Git에 커밋한 배포본을 사용한다. 개인키와 고객 원본은 별도 보관한다.
 
 ### 2. Vercel 프로젝트
 
-현재 공개 시연은 `main`을 체크아웃한 뒤 Vercel CLI로 배포한다. CLI에서 Vercel 프로젝트를 연결하고 아래 명령을 실행한다.
+공개 시연은 `main`을 체크아웃한 뒤 Vercel CLI로 배포한다. CLI에서 프로젝트를 연결한 뒤 [Redis](#3-upstash-redis)와 [환경 변수](#4-환경-변수)를 설정한다. 그다음 아래 명령을 실행한다.
 
 ```bash
 vercel build --prod
@@ -91,14 +88,15 @@ Production과 Preview에 같은 값을 넣는다.
 | --- | --- |
 | `NETWORK` | `sepolia` |
 | `RPC_URL` | Sepolia RPC 주소. 없으면 `https://ethereum-sepolia-rpc.publicnode.com`을 쓴다 |
+| `WEB_ORIGIN` | 웹과 API를 다른 도메인에 둘 때 허용할 웹 주소. 여러 주소는 쉼표로 구분한다 |
 | `FINVERIC_PUBLIC_CHANNEL` | 공개 시연에서는 `1`. 증권사 앱 예시는 브라우저 탭마다 가입 세션을 만든다 |
 | `DEMO_TOKEN` | 선택. 공개 시연에서는 비워 둔다. 콘솔에 접근 코드를 적용하려면 32자 이상으로 정한다 |
 | `DEPLOYER_PRIVATE_KEY` 외 역할 키 4개 | `.env.sepolia`의 값. `SELLER`, `APPROVER`, `CUSTOMER`, `INFRASTRUCTURE` |
 | `CUSTOMER_REF_SECRET` | 선택. 고객 가명 ID를 만드는 비밀값(0x로 시작하는 hex). 없으면 판매사 키에서 만든다 |
 
-`DEMO_TOKEN`을 넣지 않으면 누구나 API로 원장 거래를 보낼 수 있다. 거래마다 역할 지갑의 테스트 ETH와 Vercel·Upstash 무료 한도를 쓴다. 잔액이 줄면 다시 채운다.
+`PUBLIC_RPC_URL`은 원장을 새로 배포할 때만 지정한다. 브라우저가 이 주소를 공개 배포 설정에서 읽는다. 주소에 사용자 이름, 비밀번호, 쿼리 문자열을 쓰면 배포 스크립트가 거절한다.
 
-개인키는 직접 입력한다. 채팅이나 저장소에 올리지 않는다. Vercel CLI를 쓰면 값을 화면에 출력하지 않고 넣을 수 있다.
+개인키는 채팅이나 저장소에 올리지 않는다. Vercel CLI를 쓰면 값을 화면에 출력하지 않고 넣을 수 있다.
 
 ```bash
 for role in DEPLOYER SELLER APPROVER CUSTOMER INFRASTRUCTURE; do
@@ -109,17 +107,15 @@ for role in DEPLOYER SELLER APPROVER CUSTOMER INFRASTRUCTURE; do
 done
 ```
 
-`NETWORK=sepolia`도 같은 방법으로 넣는다. `WEB_ORIGIN`은 웹을 다른 도메인에 둘 때만 쓴다. 쉼표로 여러 출처를 지정한다.
-
-공개 시연에서는 판매사 콘솔과 감독기관 화면을 접근 코드 없이 연다. 증권사 앱 예시는 세션별로 자기 고객의 진단과 가입을 관리한다. 진단 답변 원본은 해당 가입 세션에서 내려받는다. 감독기관은 공개 원장과 증명서를 대조하며, 원본 파일을 전달받으면 함께 대조할 수 있다.
+공개 시연 설정에서는 판매사 콘솔을 접근 코드 없이 열 수 있다. 원장 기록을 만드는 요청은 테스트 ETH와 Vercel·Upstash 한도를 쓴다. 역할 지갑 잔액이 줄면 다시 채운다. 증권사 앱 예시는 탭의 세션별로 자기 고객의 기록을 읽고 원본을 내려받는다. 감독기관 조회의 자료 범위는 [실행과 시연](runbook.md#검증-절차)을 따른다.
 
 ### 5. 배포 뒤 확인
 
 1. `/api/health`가 200, `ok: true`, 체인 ID 11155111을 돌려준다. `checks`의 `rpc`, `ledger`, `store`가 모두 `ok: true`여야 한다. 하나라도 실패하면 503과 실패 이유를 돌려준다.
-2. 판매사 콘솔(`/client/`)을 연다. 상품 관리에서 상품과 진단 기준을 등록한다.
-3. 증권사 앱 예시(`/channel/`)에서 가입 한 건을 끝까지 진행한다.
-4. 감독기관 화면(`/auditor/`)에서 같은 판매 ID를 두 경로로 검증한다. 증권사 앱 예시의 기록 확인에서도 `일치`를 확인한다.
-5. `/api/docs`가 접근 코드 없이 열리고 API 목록을 보여 준다.
+2. 증권사 앱 예시(`/channel/`)에서 등록한 상품을 확인한다. 감독기관 화면(`/auditor/`)에서 [기록된 판매 건](qa/2026-11-29.md#공개-배포-확인)을 대조한다.
+3. `/api/docs`에서 접근 코드 없이 연동 API 목록이 열리는지 확인한다.
+
+새 진단·가입을 기록하는 점검은 [발표 순서](runbook.md#발표-순서)를 따른다. 관찰한 결과는 [QA 기록](qa/README.md#날짜별-기록)에 남긴다.
 
 ## 동작 방식
 
@@ -134,7 +130,7 @@ done
 | 항목 | 한도 | 출처 |
 | --- | --- | --- |
 | Vercel 함수 실행 시간 | 최대 300초 | [Vercel 함수 한도](https://vercel.com/docs/functions/limitations) |
-| Vercel 함수 메모리·CPU | 2 GB / 1 vCPU | 같은 문서 |
+| Vercel Hobby 함수 기본 메모리·CPU | 2 GB / 1 vCPU | [함수 메모리·CPU 설정](https://vercel.com/docs/functions/configuring-functions/memory) |
 | Vercel 월 Active CPU | 4시간 | [Hobby 플랜](https://vercel.com/docs/plans/hobby) |
 | Vercel 사용 조건 | 비상업적 개인 사용만 허용 | [공정 사용 지침](https://vercel.com/docs/limits/fair-use-guidelines) |
 | Upstash 무료 | 월 50만 명령, 데이터 250 MB, 요청 10 MB | [Upstash 요금](https://upstash.com/pricing/redis) |
@@ -143,7 +139,5 @@ Sepolia 블록은 약 12초마다 생긴다. 가입 확정 요청은 영수증�
 
 ## 아직 확인하지 않은 것
 
-- Git으로 시작한 Vercel 빌드가 `.vercel/output`을 그대로 쓰는지. 프레임워크 어댑터가 쓰는 방식이지만 첫 배포에서 확인한다.
-- Vercel이 함수에 넘기는 요청 주소의 형태. 두 형태(`/api/sales`, `/api?__path=sales`)를 모두 처리한다.
-- Marketplace 연결이 넣는 Upstash 환경 변수 이름.
-- 1 vCPU에서 증명 생성 시간. 로컬 M 시리즈에서는 약 0.6초였다.
+- Git이 시작한 Vercel 자동 배포의 결과는 확인 기록이 없다. 공개 배포는 위 Vercel CLI 명령을 사용했다.
+- Vercel 함수에서 증명을 생성하는 데 걸리는 시간은 확인하지 않았다. 로컬 M 시리즈에서 관찰한 약 0.6초는 공개 환경의 측정값이 아니다.

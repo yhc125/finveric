@@ -1,14 +1,6 @@
 # 핀베릭(FINVERIC), 투자상품 판매 기록 검증 플랫폼
 
-**[가입부터 검증까지 체험하기](https://finveric.vercel.app/channel/)**
-
-접근 코드나 지갑 연결 없이 가상 상품을 선택하고 투자성향 진단, 가입, ZKP 검증을 체험할 수 있다.
-
-[판매사 콘솔 열기](https://finveric.vercel.app/client/) · [감독기관 화면 열기](https://finveric.vercel.app/auditor/)
-
-[Figma 화면과 디자인 시스템](https://www.figma.com/design/TFJXm1nmMM7H45R3j4osg9?node-id=0-1) · [Figma 프로토타입 실행](https://www.figma.com/proto/TFJXm1nmMM7H45R3j4osg9/FINVERIC-%C2%B7-%ED%99%94%EB%A9%B4-%ED%9D%90%EB%A6%84%EA%B3%BC-%EB%94%94%EC%9E%90%EC%9D%B8-%EC%8B%9C%EC%8A%A4%ED%85%9C?node-id=8-3778&starting-point-node-id=8%3A3778)
-
-![FINVERIC 핀베릭 — 투자상품 판매 기록 검증 플랫폼](docs/assets/cover.png)
+[![FINVERIC 배포 서비스 열기](docs/assets/cover.png)](https://finveric.vercel.app/)
 
 ## 🎬 시연 영상
 
@@ -53,8 +45,8 @@ https://github.com/user-attachments/assets/77fd7db5-8fb3-4cfe-a8da-0db06e161c40
 2. **답변을 공개하지 않고 판정 결과를 증명한다**
    - ZKP(Groth16)로 원장에 등록한 진단 기준에 따라 투자성향을 계산했음을 증명한다. 진단 기준은 판매사가 버전으로 관리한다.
    - 답변, 총점, 임의값은 원장에 올리지 않는다. 개인정보가 없는 공통 진단 기준·상품 설명서는 원문을 원장에 유지한다. [실제 저장 위치와 ZKP 공개 범위](docs/prd.md#원장-zkp-원본의-역할)를 따른다.
-3. **판매사 API 없이 기록을 검증한다**
-   - 감독기관은 공개 원장(RPC)만으로 판매 건, 진단 기준·설명서 원문, 위험 신호를 대조한다.
+3. **원장 기록과 증빙을 대조한다**
+   - 감독기관은 원장에서 판매 건, 진단 기준·설명서 원문과 위험 신호를 확인한다. 확보한 증빙을 같은 판매 건과 대조할 수 있다.
    - 원본을 바꾸면 불일치를 표시한다.
 
 ## 🖥 화면
@@ -67,17 +59,23 @@ https://github.com/user-attachments/assets/77fd7db5-8fb3-4cfe-a8da-0db06e161c40
 | auditor  | `/auditor/` | 감독기관 (B2G)               | 대시보드, 분쟁 조회, 기준 감사, 상품 감사, 위험 신호, 보고서                                                               |
 | API 문서 | `/api/docs` | 판매 채널 개발자            | 판매 채널 연동 API, 코드 예시(curl·Node.js·Python), 직접 실행, 응답 형식과 오류                                              |
 
-| 진입 화면                                                       | 진단 기준 (client)                                    |
-| --------------------------------------------------------------- | ----------------------------------------------------- |
-| ![진입 화면](docs/assets/screens/entry.png)                     | ![진단 기준](docs/assets/screens/client-rules.png)    |
-| **판매·검토 (client)**                                          | **API 문서 직접 실행**                               |
-| ![판매·검토](docs/assets/screens/client-review.png)             | ![상품 조회의 실제 HTTP 200 응답](docs/assets/screens/api-docs.png) |
-| **적합성 확인 (증권사 앱 예시)**                                | **기록 확인 (증권사 앱 예시)**                        |
-| ![적합성 확인](docs/assets/screens/channel-enroll.png)          | ![기록 확인](docs/assets/screens/channel-verify.png)  |
-| **대시보드 (auditor)**                                          | **분쟁 조회 (auditor)**                               |
-| ![감독기관 대시보드](docs/assets/screens/auditor-dashboard.png) | ![분쟁 조회](docs/assets/screens/auditor-dispute.png) |
+화면을 누르면 배포 서비스에서 해당 기능을 열 수 있다.
+
+| 진입 화면 | 진단 기준 (client) |
+| --- | --- |
+| [![진입 화면 열기](docs/assets/screens/entry.png)](https://finveric.vercel.app/) | [![진단 기준 열기](docs/assets/screens/client-rules.png)](https://finveric.vercel.app/client/rules) |
+| **판매·검토 (client)** | **API 문서 직접 실행** |
+| [![판매·검토 열기](docs/assets/screens/client-review.png)](https://finveric.vercel.app/client/review) | [![API 문서 열기](docs/assets/screens/api-docs.png)](https://finveric.vercel.app/api/docs) |
+| **적합성 확인 (증권사 앱 예시)** | **기록 확인 (증권사 앱 예시)** |
+| [![상품 목록에서 가입 흐름 시작하기](docs/assets/screens/channel-enroll.png)](https://finveric.vercel.app/channel/) | [![기록 확인 열기](docs/assets/screens/channel-verify.png)](https://finveric.vercel.app/channel/verify) |
+| **대시보드 (auditor)** | **분쟁 조회 (auditor)** |
+| [![감독기관 대시보드 열기](docs/assets/screens/auditor-dashboard.png)](https://finveric.vercel.app/auditor/) | [![분쟁 조회 열기](docs/assets/screens/auditor-dispute.png)](https://finveric.vercel.app/auditor/disputes) |
 
 증권사 앱 예시는 판매사 앱이 FINVERIC API로 만들 고객 화면의 예시다. 고객은 FINVERIC 화면을 직접 쓰지 않는다. 판매사 콘솔 사이드바 하단의 **증권사 앱 예시**와 **API 문서**는 새 탭으로 열린다. API 문서는 넓은 화면에서 목차, 설명, 요청 패널을 나란히 보여 준다. 요청 패널에서 코드 예시를 읽거나 실제 응답을 확인할 수 있다. client와 auditor는 서로 링크하지 않는다. 사이드 메뉴의 `FINVERIC`과 **처음 화면**이 진입 화면으로 간다. 캡처는 로컬 Anvil 원장에 예시 데이터(진단 3회, 확정한 ELS·ELB 가입)를 채운 뒤 1440×900으로 찍었다.
+
+### Figma 화면 설계
+
+[디자인 캔버스](https://www.figma.com/design/TFJXm1nmMM7H45R3j4osg9?node-id=0-1) · [프로토타입 실행](https://www.figma.com/proto/TFJXm1nmMM7H45R3j4osg9/FINVERIC-%C2%B7-%ED%99%94%EB%A9%B4-%ED%9D%90%EB%A6%84%EA%B3%BC-%EB%94%94%EC%9E%90%EC%9D%B8-%EC%8B%9C%EC%8A%A4%ED%85%9C?node-id=8-3778&starting-point-node-id=8%3A3778)
 
 ## 🏭 아키텍처
 
@@ -93,7 +91,7 @@ https://github.com/user-attachments/assets/77fd7db5-8fb3-4cfe-a8da-0db06e161c40
 - 웹(Vite 앱 하나, 페이지 네 개)과 API를 Vercel 프로젝트 하나, 같은 도메인에 둔다. 상시 서버와 별도 DB 서버는 없다. ([ADR 0002](docs/adr/0002-vercel-functions-and-upstash.md), [ADR 0006](docs/adr/0006-seller-console-and-single-web-app.md))
 - API는 등록한 경로로 OpenAPI 3.1 문서를 만든다. ([ADR 0007](docs/adr/0007-openapi-and-channel-sample-app.md))
 - API를 부르는 쪽은 둘이다. 소비자보호 담당은 판매사 콘솔을 쓴다. 증권사 앱 서버는 판매사 콘솔에서 발급한 API 키로 `판매 채널 연동` API만 부른다. 서버는 키의 해시만 보관한다. 공개 시연 설정은 [배포 문서](docs/deploy.md#4-환경-변수)에 있다. ([ADR 0008](docs/adr/0008-api-keys.md))
-- 오류 응답은 `{ error, type, code }`다. `type`은 분류 16개이고 HTTP 상태를 정한다. `code`는 상황별 코드 52개(`SALE_ALREADY_SUBSCRIBED` 등)다. 코드 목록은 `@finveric/core/errors` 한곳에만 있고, API 문서의 오류 표도 여기서 만든다. 고객 화면은 API 문장을 그대로 보여 주지 않고 `type`으로 고객용 문장을 고른다.
+- 오류 응답은 `{ error, type, code }`다. `type`은 HTTP 상태와 고객 화면의 안내에 쓰고, `code`는 상황을 식별한다. API 문서는 [공통 오류 정의](packages/core/src/errors.ts)에서 오류 표를 만든다.
 - API가 역할 키(판매사, 승인, 고객, 인프라)로 원장 거래를 보낸다. 단계별 송신자는 [PRD의 판매 절차](docs/prd.md#판매-절차와-원장-기록)를 따른다. MVP는 네 키를 API가 함께 보관한다. 실제 서비스는 허가형 블록체인을 가정한다.
 - 원장 v5는 진단 기준과 설명서 원문을 이벤트에 남긴다. ([ADR 0005](docs/adr/0005-ledger-v5-registered-rules.md))
 
@@ -155,13 +153,7 @@ npm run dev
 
 ### 처음 써 보기
 
-1. client의 **상품 관리**에서 **상품·진단 기준 등록**을 누른다.
-2. client 사이드바 하단의 **증권사 앱 예시**를 새 탭으로 연다. **상품** 탭에서 상품의 **가입하기**를 누르고 진단부터 청약, 숙려, 최종 확인까지 진행한다. FINVERIC 자체 내부통제 정책에 따라 누적 3회차 이상 진단한 고객의 청약은 client의 **판매·검토**에서 관리자 승인을 한다. 일별 재진단 횟수와는 별개다.
-3. **내 가입** 탭에서 판매 건을 열고 **가입 기록 확인하기**를 눌러 고객이 보는 확인 결과를 본다.
-4. **처음 화면**으로 돌아가 감독기관 화면을 연다. **분쟁 조회**에서 같은 판매 건을 원장과 대조한다.
-5. client의 **API 키**에서 키를 발급한다. **API 문서**의 요청 예시에 그 키를 넣어 `판매 채널 연동` API를 불러 본다.
-
-발표 순서와 시연 수치는 [실행과 시연](docs/runbook.md)을 따른다.
+증권사 앱 예시에서 가상 상품을 골라 가입하고, 받은 증명서로 기록을 확인한다. 기준·상품 등록부터 관리자 승인, 가입, 감독기관 대조까지는 [실행과 시연](docs/runbook.md#발표-순서)을 따른다.
 
 ## 🤝 협업 방식
 
@@ -180,7 +172,7 @@ npm run dev
 ### 실제 처리와 모의 처리
 
 - 실제: ZKP 생성·검증, 원장 거래, 영수증·이벤트 조회, 원본 대조
-- 모의: 본인인증, 전자서명, 녹취, 자금 이동, 결제·발행 결과
+- 모의: 본인인증, 전자서명, 녹취와 결제 확정. 상세 범위는 [PRD](docs/prd.md#mvp-범위)를 따른다.
 - 증명 키는 단일 운영자가 만든 시연용 trusted setup이다. 운영에 쓰지 않는다.
 - 감독기관의 공식 참여와 실제 판매 시스템 연동은 설계 가정이다.
 

@@ -14,7 +14,7 @@
   <rect width="1220" height="530" rx="24" fill="#FFFFFF"/>
   <rect x="0.5" y="0.5" width="1219" height="529" rx="24" fill="none" stroke="#E5E8EB"/>
   <text x="38" y="52" font-size="22" font-weight="700" fill="#191F28">가입과 검증 흐름</text>
-  <text x="38" y="78" font-size="14" fill="#4E5968">판매 단계마다 원장에 기록한다. 앞 단계 기록이 없거나 조건이 빠지면 원장이 다음 단계를 거절한다.</text>
+  <text x="38" y="78" font-size="14" fill="#4E5968">완료한 진단과 청약·최종 확인을 원장에 기록한다. 원장은 각 단계에 필요한 기록과 조건을 검사한다.</text>
 
   <!-- 1 -->
   <g transform="translate(38 100)">
@@ -49,26 +49,26 @@
   <g transform="translate(426 100)">
     <rect width="174" height="268" rx="14" fill="#FFFFFF" stroke="#E5E8EB"/>
     <circle cx="28" cy="30" r="14" fill="#2563EB"/><text x="28" y="35" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
-    <text x="50" y="35" font-size="12" font-weight="700" fill="#4E5968">소비자보호 담당</text>
-    <text x="16" y="74" font-size="16" font-weight="700" fill="#191F28">관리자 승인</text>
-    <text x="16" y="100" font-size="13" fill="#4E5968">3회차부터 청약 전에</text>
-    <text x="16" y="119" font-size="13" fill="#4E5968">회차 이력을 보고</text>
-    <text x="16" y="138" font-size="13" fill="#4E5968">승인한다</text>
-    <text x="16" y="157" font-size="13" fill="#4E5968">별도 키로 서명한다</text>
-    <text x="16" y="176" font-size="13" fill="#4E5968">서명은 청약 거래에 담긴다</text>
+    <text x="50" y="35" font-size="12" font-weight="700" fill="#4E5968">고객 · 판매 채널</text>
+    <text x="16" y="74" font-size="16" font-weight="700" fill="#191F28">적합성·설명 확인</text>
+    <text x="16" y="100" font-size="13" fill="#4E5968">적합성을 확인하고</text>
+    <text x="16" y="119" font-size="13" fill="#4E5968">설명 카드 5장을 본다</text>
+    <text x="16" y="138" font-size="13" fill="#4E5968">필요한 추가 위험 확인과</text>
+    <text x="16" y="157" font-size="13" fill="#4E5968">녹취 동의(모의)를 한다</text>
+    <text x="16" y="176" font-size="13" fill="#4E5968">필요하면 승인을 요청한다</text>
     <rect x="16" y="230" width="80" height="26" rx="13" fill="#F2F4F6"/><text x="56" y="247" font-size="12" font-weight="700" fill="#4E5968" text-anchor="middle">거래 없음</text>
   </g>
   <!-- 4 -->
   <g transform="translate(620 100)">
     <rect width="174" height="268" rx="14" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
     <circle cx="28" cy="30" r="14" fill="#2563EB"/><text x="28" y="35" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
-    <text x="50" y="35" font-size="12" font-weight="700" fill="#4E5968">고객 · 판매 채널</text>
-    <text x="16" y="74" font-size="16" font-weight="700" fill="#191F28">적합성 확인과 청약</text>
-    <text x="16" y="100" font-size="13" fill="#4E5968">적합성을 확인하고</text>
-    <text x="16" y="119" font-size="13" fill="#4E5968">설명 카드 5장을 본다</text>
-    <text x="16" y="138" font-size="13" fill="#4E5968">필요하면 추가 위험</text>
-    <text x="16" y="157" font-size="13" fill="#4E5968">확인과 녹취(모의)를</text>
-    <text x="16" y="176" font-size="13" fill="#4E5968">더해 청약한다</text>
+    <text x="50" y="35" font-size="12" font-weight="700" fill="#4E5968">판매사 · 고객</text>
+    <text x="16" y="74" font-size="16" font-weight="700" fill="#191F28">관리자 승인·청약</text>
+    <text x="16" y="100" font-size="13" fill="#4E5968">누적 3회차 이상이면</text>
+    <text x="16" y="119" font-size="13" fill="#4E5968">관리자가 검토하고 승인한다</text>
+    <text x="16" y="138" font-size="13" fill="#4E5968">고객이 청약한다</text>
+    <text x="16" y="157" font-size="13" fill="#4E5968">확인 기록과 필요한 승인</text>
+    <text x="16" y="176" font-size="13" fill="#4E5968">서명을 원장에 남긴다</text>
     <text x="16" y="200" font-size="11" font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#8B95A1">subscribe</text>
     <rect x="16" y="230" width="80" height="26" rx="13" fill="#EEF4FF"/><text x="56" y="247" font-size="12" font-weight="700" fill="#1D4ED8" text-anchor="middle">원장 거래</text>
   </g>
@@ -78,7 +78,7 @@
     <circle cx="28" cy="30" r="14" fill="#2563EB"/><text x="28" y="35" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text>
     <text x="50" y="35" font-size="12" font-weight="700" fill="#4E5968">고객 · 판매 채널</text>
     <text x="16" y="74" font-size="16" font-weight="700" fill="#191F28">숙려와 최종 확인</text>
-    <text x="16" y="100" font-size="13" fill="#4E5968">숙려 60초(시연) 뒤</text>
+    <text x="16" y="100" font-size="13" fill="#4E5968">숙려 대상은 60초(시연) 뒤</text>
     <text x="16" y="119" font-size="13" fill="#4E5968">고객이 다시 확인한다</text>
     <text x="16" y="138" font-size="13" fill="#4E5968">원장이 가입을 확정하고</text>
     <text x="16" y="157" font-size="13" fill="#4E5968">증명서가 나온다</text>
@@ -92,11 +92,10 @@
     <circle cx="28" cy="30" r="14" fill="#116149"/><text x="28" y="35" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">6</text>
     <text x="50" y="35" font-size="12" font-weight="700" fill="#4E5968">감독기관</text>
     <text x="16" y="74" font-size="16" font-weight="700" fill="#191F28">독립 검증</text>
-    <text x="16" y="100" font-size="13" fill="#4E5968">판매사 API 없이</text>
-    <text x="16" y="119" font-size="13" fill="#4E5968">RPC로 단계별 기록을</text>
-    <text x="16" y="138" font-size="13" fill="#4E5968">대조한다</text>
-    <text x="16" y="157" font-size="13" fill="#4E5968">기준·상품을 감사하고</text>
-    <text x="16" y="176" font-size="13" fill="#4E5968">위험 신호를 본다</text>
+    <text x="16" y="100" font-size="13" fill="#4E5968">RPC로 원장 기록을</text>
+    <text x="16" y="119" font-size="13" fill="#4E5968">읽고 판매 건을 대조한다</text>
+    <text x="16" y="138" font-size="13" fill="#4E5968">기준·상품을 감사하고</text>
+    <text x="16" y="157" font-size="13" fill="#4E5968">위험 신호를 본다</text>
     <rect x="16" y="230" width="80" height="26" rx="13" fill="#EAF6EF"/><text x="56" y="247" font-size="12" font-weight="700" fill="#116149" text-anchor="middle">RPC 조회</text>
   </g>
 

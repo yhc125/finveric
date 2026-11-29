@@ -16,7 +16,7 @@
   <text x="140" y="114" font-size="48" font-weight="800" fill="#191F28" letter-spacing="1">FINVERIC</text>
   <text x="364" y="112" font-size="26" font-weight="600" fill="#4E5968">핀베릭</text>
   <text x="60" y="178" font-size="28" font-weight="700" fill="#191F28">투자상품 판매 기록 검증 플랫폼</text>
-  <text x="60" y="212" font-size="16" fill="#4E5968">판매사의 판매 과정을 단계마다 공동 원장에 기록하고, 감독기관이 판매사를 거치지 않고 검증한다</text>
+  <text x="60" y="212" font-size="16" fill="#4E5968">판매 기록을 공동 원장에 남기고, 감독기관이 같은 기록을 검증한다</text>
 
   <rect x="60" y="240" width="200" height="34" rx="17" fill="#FFFFFF" stroke="#C7D7FE"/>
   <text x="160" y="262" font-size="14" font-weight="600" fill="#1D4ED8" text-anchor="middle">B2B · 판매사 소비자보호</text>
