@@ -6,7 +6,7 @@
 
 판매사 콘솔의 진단 기준·상품 설명서 관리와 증권사 앱의 진단·가입·증명서 발급을 보여 준다. 감독기관 화면에서는 영지식증명과 원장 기록을 대조하고 보고서를 내려받는다. 영상은 2분 54초다.
 
-[서비스 소개 영상 받기 (MP4)](https://github.com/yhc125/finveric/releases/download/service-overview-video/FINVERIC-overview.mp4)
+https://github.com/user-attachments/assets/a6cc1ec8-235a-4fef-b15e-80e3a4ff0db7
 
 ## 📌 목차
 
