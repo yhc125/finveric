@@ -4,9 +4,9 @@
 
 ## 🎬 시연 영상
 
-FINVERIC 통합 시연은 판매사의 진단 기준·상품 설명서 관리부터 증권사 앱의 모바일 가입까지 보여 준다. 감독기관 화면에서 같은 가입 건의 ZKP와 증빙을 원장과 대조한다. 영상은 1분 39초다.
+판매사 콘솔의 진단 기준·상품 설명서 관리와 증권사 앱의 진단·가입·증명서 발급을 보여 준다. 감독기관 화면에서는 영지식증명과 원장 기록을 대조하고 보고서를 내려받는다. 영상은 2분 54초다.
 
-https://github.com/user-attachments/assets/77fd7db5-8fb3-4cfe-a8da-0db06e161c40
+https://github.com/user-attachments/assets/a6cc1ec8-235a-4fef-b15e-80e3a4ff0db7
 
 ## 📌 목차
 
