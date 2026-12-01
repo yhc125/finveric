@@ -1,7 +1,13 @@
 import { SelectField } from "../../shared/SelectField.tsx";
-import { useState } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Plus } from "lucide-react";
+import { Check, ChevronDown, Circle, Plus } from "lucide-react";
 import {
   PRODUCT_CARD_COUNT,
   PRODUCT_TYPES,
@@ -23,7 +29,9 @@ import {
   Badge,
   ConfirmDialog,
   DetailRow,
+  Disclosure,
   Facts,
+  FieldError,
   DetailColumn,
   Heading,
   Notice,
@@ -33,6 +41,7 @@ import { api, type LoadState } from "../../shared/api.ts";
 import ui from "../../shared/ui.module.css";
 import client from "../client.module.css";
 import local from "./operations.module.css";
+import formStyle from "./product-form.module.css";
 import type { Run } from "../App.tsx";
 import {
   DetailTableSkeletonRows,
@@ -84,6 +93,100 @@ function groupProducts(entries: ProductEntryDto[]) {
   });
 }
 
+const PRODUCT_SECTIONS = [
+  {
+    id: "basics",
+    title: "상품 기본 정보",
+    fields: ["name", "code", "type", "issuer", "seller"],
+  },
+  {
+    id: "terms",
+    title: "판매 조건",
+    fields: ["riskGrade", "targetMarket", "maxLoss", "fee", "summary"],
+  },
+  { id: "cards", title: "핵심 설명 카드", fields: [] },
+] as const;
+const FIELD_ERROR_PREFIXES = {
+  code: "상품 코드",
+  name: "상품명을",
+  type: "상품 유형",
+  issuer: "발행사·운용사를",
+  seller: "판매사를",
+  riskGrade: "위험등급",
+  targetMarket: "판매대상 고객군을",
+  maxLoss: "최대 손실을",
+  fee: "수수료를",
+  summary: "상품 요약을",
+} as const;
+type ProductTextKey = Exclude<
+  keyof typeof FIELD_ERROR_PREFIXES,
+  "type" | "riskGrade"
+>;
+
+/** Core의 검사 문구를 화면의 해당 필드에 연결한다. */
+function productErrorField(error: string) {
+  const card = /^(\d+)번 카드의 (제목|내용)/.exec(error);
+  if (card)
+    return `card-${Number(card[1]) - 1}-${card[2] === "내용" ? "text" : "title"}`;
+  return Object.entries(FIELD_ERROR_PREFIXES).find(([, prefix]) =>
+    error.startsWith(prefix),
+  )?.[0];
+}
+
+function ProductTextField({
+  id,
+  field,
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+  rows,
+  maxLength = 500,
+  readOnly,
+  placeholder,
+}: {
+  id: string;
+  field: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  hint?: string;
+  rows?: number;
+  maxLength?: number;
+  readOnly?: boolean;
+  placeholder?: string;
+}) {
+  const input = {
+    id,
+    value,
+    readOnly,
+    placeholder,
+    maxLength,
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      onChange(event.target.value),
+    "aria-required": true,
+    "aria-invalid": Boolean(error) || undefined,
+    "aria-describedby":
+      [hint && `${id}-hint`, error && `${id}-error`]
+        .filter(Boolean)
+        .join(" ") || undefined,
+  };
+  return (
+    <div className={formStyle.field} data-product-field={field}>
+      <label htmlFor={id}>{label}</label>
+      {rows ? <textarea {...input} rows={rows} /> : <input {...input} />}
+      {hint && (
+        <span id={`${id}-hint`} className={formStyle.hint}>
+          {hint}
+        </span>
+      )}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
+    </div>
+  );
+}
+
 /** 상품 설명서 입력. 새 상품이나 기존 상품의 새 버전을 원장에 등록한다. */
 function ProductForm({
   base,
@@ -100,16 +203,20 @@ function ProductForm({
   cancel: () => void;
   registered: (id: string) => void;
 }) {
+  const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const newVersion = base.code !== "";
   const [doc, setDoc] = useState<ProductDocument>(() => structuredClone(base));
-  // 처음 연 내용. 바뀐 것이 있을 때만 편집 취소를 묻는다.
   const [initial] = useState(() => JSON.stringify(base));
   const changed = JSON.stringify(doc) !== initial;
   const [confirmCancel, setConfirmCancel] = useState(false);
-  // 빈 양식에 오류 목록을 바로 띄우지 않는다. 입력을 시작하거나 원장에 등록을 누르면 보여 준다.
-  const [showErrors, setShowErrors] = useState(false);
-  const edit = (change: (draft: ProductDocument) => void) => {
-    setShowErrors(true);
+  const [submitted, setSubmitted] = useState(false);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
+  const edit = (field: string, change: (draft: ProductDocument) => void) => {
+    if (busy) return;
+    if (!touched.has(field)) {
+      setTouched((current) => new Set([...current, field]));
+    }
     setDoc((current) => {
       const next = structuredClone(current);
       change(next);
@@ -123,31 +230,100 @@ function ProductForm({
   const version =
     Math.max(0, ...sameCode.map((entry) => entry.product.version)) + 1;
   const stale = newVersion && version > base.version + 1;
-  const document = { ...doc, version };
-  const errors = validateProduct(document);
+  const source = { ...doc, version };
+  const errors = validateProduct(source);
+  const byField = new Map<string, string>();
+  const otherErrors: string[] = [];
+  for (const error of errors) {
+    const field = productErrorField(error);
+    if (!field) {
+      otherErrors.push(error);
+    } else if (error.includes("제목과 내용을")) {
+      byField.set(field, "카드 제목을 입력하세요.");
+      byField.set(field.replace(/-title$/, "-text"), "카드 내용을 입력하세요.");
+    } else {
+      byField.set(field, error);
+    }
+  }
+  const fieldError = (field: string) =>
+    submitted || touched.has(field) ? byField.get(field) : undefined;
+  const cardError = (index: number) =>
+    byField.has(`card-${index}-title`) || byField.has(`card-${index}-text`);
+  const completeCards = doc.cards.filter(
+    (_, index) => !cardError(index),
+  ).length;
+
   const text = (
-    key: "name" | "issuer" | "seller" | "targetMarket" | "maxLoss" | "fee",
+    key: ProductTextKey,
     label: string,
+    options: { hint?: string; rows?: number; placeholder?: string } = {},
   ) => (
-    <label className={s.field}>
-      {label}
-      <input
-        value={doc[key]}
-        maxLength={500}
-        onChange={(e) =>
-          edit((draft) => {
-            draft[key] = e.target.value;
-          })
-        }
-      />
-    </label>
+    <ProductTextField
+      id={`${formId}-${key}`}
+      field={key}
+      label={label}
+      value={doc[key]}
+      error={fieldError(key)}
+      readOnly={busy || (key === "code" && newVersion)}
+      {...options}
+      onChange={(value) =>
+        edit(key, (draft) => {
+          draft[key] = key === "code" ? value.toUpperCase() : value;
+        })
+      }
+    />
   );
-  const submit = async () => {
+  const selectField = (
+    key: "type" | "riskGrade",
+    label: string,
+    options: readonly { value: string; label: string }[],
+    update: (draft: ProductDocument, value: string) => void,
+  ) => (
+    <div className={formStyle.field} data-product-field={key}>
+      <SelectField
+        label={label}
+        className={formStyle.select}
+        value={String(doc[key])}
+        options={options}
+        blocked={busy}
+        aria-invalid={Boolean(fieldError(key)) || undefined}
+        aria-describedby={
+          fieldError(key) ? `${formId}-${key}-error` : undefined
+        }
+        onChange={(value) => edit(key, (draft) => update(draft, value))}
+      />
+      <FieldError id={`${formId}-${key}-error`}>{fieldError(key)}</FieldError>
+    </div>
+  );
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy || stale || (newVersion && !changed)) return;
+    if (errors.length) {
+      setSubmitted(true);
+      const invalid = form.current?.querySelectorAll<HTMLElement>(
+        "[data-product-field]",
+      );
+      const first = Array.from(invalid ?? []).find((element) =>
+        byField.has(element.dataset.productField ?? ""),
+      );
+      const disclosure = first?.closest("details");
+      if (disclosure) disclosure.open = true;
+      const target = first?.querySelector<HTMLElement>(
+        "input, textarea, button",
+      );
+      requestAnimationFrame(() =>
+        (
+          target ??
+          form.current?.querySelector<HTMLElement>("[data-review-title]")
+        )?.focus(),
+      );
+      return;
+    }
     const entry = await run(
       "상품 설명서를 원장에 등록하고 있습니다",
       () =>
         api<ProductEntryDto>("/products", {
-          document,
+          document: source,
           ...(newVersion ? { expectedVersion: base.version } : {}),
         } satisfies RegisterProductRequest),
       newVersion
@@ -157,212 +333,317 @@ function ProductForm({
     if (entry) registered(entry.product.id);
   };
   return (
-    <div className={s.editorGrid}>
-      <section className={`${s.panel} ${s.pad}`}>
-        <div className={s.row}>
-          <h2>
-            {newVersion ? `${base.name} 새 버전 v${version}` : "새 상품 만들기"}
-          </h2>
-          <Button
-            variant="ghost"
-            blocked={busy}
-            onClick={() => (changed ? setConfirmCancel(true) : cancel())}
+    <>
+      <Heading
+        title={newVersion ? "상품 수정" : "새 상품 만들기"}
+        description={
+          newVersion
+            ? `${base.name}의 설명서를 새 버전으로 등록합니다.`
+            : "판매할 상품의 정보와 고객에게 안내할 설명을 입력합니다."
+        }
+      >
+        <Button
+          variant="outline"
+          blocked={busy}
+          onClick={() => (changed ? setConfirmCancel(true) : cancel())}
+        >
+          편집 취소
+        </Button>
+      </Heading>
+      <form
+        className={formStyle.layout}
+        ref={form}
+        noValidate
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            !event.nativeEvent.isComposing &&
+            event.target instanceof HTMLInputElement
+          ) {
+            // 입력 중에는 Enter로 원장 등록을 시작하지 않는다.
+            event.preventDefault();
+          }
+        }}
+        onSubmit={submit}
+      >
+        <div className={formStyle.sheet}>
+          <section
+            className={formStyle.section}
+            aria-labelledby={`${formId}-basics`}
           >
-            편집 취소
-          </Button>
-        </div>
-        <div className={s.editGrid}>
-          <label className={s.field}>
-            상품 코드
-            <input
-              value={doc.code}
-              readOnly={newVersion}
-              placeholder="예: ELS-2026-004"
-              onChange={(e) =>
-                edit((draft) => {
-                  draft.code = e.target.value.toUpperCase();
-                })
-              }
-            />
-          </label>
-          <SelectField
-            label="상품 유형"
-            value={doc.type}
-            options={PRODUCT_TYPES.map((type) => ({
-              value: type,
-              label: type,
-            }))}
-            onChange={(value) =>
-              edit((draft) => {
-                draft.type = value as ProductType;
-              })
-            }
-          />
-          <SelectField
-            label="위험등급"
-            value={String(doc.riskGrade)}
-            options={GRADES.map((grade) => ({
-              value: String(grade),
-              label: gradeName(grade),
-            }))}
-            onChange={(value) =>
-              edit((draft) => {
-                draft.riskGrade = Number(value) as RiskGrade;
-              })
-            }
-          />
-        </div>
-        {!newVersion && sameCode.length > 0 && (
-          <Notice>
-            이미 등록한 상품 코드입니다. 이 상품의 새 버전 v{version}으로
-            등록합니다.
-          </Notice>
-        )}
-        {text("name", "상품명")}
-        <div className={s.checks}>
-          <label>
-            <input
-              type="checkbox"
-              checked={doc.complex}
-              onChange={(e) =>
-                edit((draft) => {
-                  draft.complex = e.target.checked;
-                })
-              }
-            />
-            고난도 금융투자상품
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={doc.derivative}
-              onChange={(e) =>
-                edit((draft) => {
-                  draft.derivative = e.target.checked;
-                })
-              }
-            />
-            파생결합증권
-          </label>
-        </div>
-        <div className={s.editGrid}>
-          {text("issuer", doc.type === "펀드" ? "운용사" : "발행사")}
-          {text("seller", "판매사")}
-        </div>
-        {text("targetMarket", "판매대상 고객군")}
-        <div className={s.editGrid}>
-          {text("maxLoss", "최대 손실")}
-          {text("fee", "수수료")}
-        </div>
-        <label className={s.field}>
-          상품 요약
-          <textarea
-            rows={3}
-            maxLength={500}
-            value={doc.summary}
-            onChange={(e) =>
-              edit((draft) => {
-                draft.summary = e.target.value;
-              })
-            }
-          />
-        </label>
-        <h3 className={s.subTitle}>핵심 설명 카드 {PRODUCT_CARD_COUNT}장</h3>
-        <p className={s.small}>
-          고객은 가입 중에 카드를 차례로 봅니다. 첫 장에는 부적합 고객 유형과
-          손실 사례를 씁니다.
-        </p>
-        {doc.cards.map((card, index) => (
-          <fieldset key={index} className={s.questionEdit}>
-            <legend>
-              {index + 1}번 카드
-              {index === 0 && " · 부적합 고객 유형과 손실 사례"}
-            </legend>
-            <label className={s.field}>
-              제목
-              <input
-                value={card.title}
-                maxLength={100}
-                onChange={(e) =>
-                  edit((draft) => {
-                    draft.cards[index].title = e.target.value;
-                  })
-                }
-              />
-            </label>
-            <label className={s.field}>
-              내용
-              <textarea
-                rows={3}
-                maxLength={1000}
-                value={card.text}
-                onChange={(e) =>
-                  edit((draft) => {
-                    draft.cards[index].text = e.target.value;
-                  })
-                }
-              />
-            </label>
-          </fieldset>
-        ))}
-      </section>
-      <aside className={s.editorAside}>
-        <section className={`${s.panel} ${s.pad}`}>
-          <h2>검사</h2>
-          {stale ? (
-            <Notice tone="warning">
-              새 상품 버전이 등록됐습니다. 편집을 닫고 최신 버전을 확인한 뒤
-              다시 수정하세요.
-            </Notice>
-          ) : !showErrors && errors.length ? (
-            <Notice>
-              입력하면 검사 결과를 여기에 보여 줍니다. 원장에 등록을 누르면 빠진
-              항목을 모두 보여 줍니다.
-            </Notice>
-          ) : errors.length ? (
-            <Notice tone="danger">
-              <ul className={s.errorList}>
-                {errors.map((error) => (
-                  <li key={error}>{error}</li>
-                ))}
-              </ul>
-            </Notice>
-          ) : (
-            <Notice>검사를 통과했습니다. 원장에 등록할 수 있습니다.</Notice>
-          )}
-          <Facts
-            rows={[
-              ["버전", `v${version}`],
-              ["상품 ID", <code>{id ?? "—"}</code>],
-              [
-                "설명서 지문",
-                errors.length ? (
-                  "검사 통과 뒤 계산"
-                ) : (
-                  <code>{productDocumentHash(document)}</code>
-                ),
-              ],
-            ]}
-          />
-          <Button
-            busy={busy}
-            blocked={
-              stale ||
-              (newVersion && !changed) ||
-              (showErrors && errors.length > 0)
-            }
-            onClick={() =>
-              errors.length ? setShowErrors(true) : void submit()
-            }
+            <h2 id={`${formId}-basics`} tabIndex={-1}>
+              상품 기본 정보
+            </h2>
+            <div className={formStyle.fields}>
+              {text("name", "상품명")}
+              <div className={formStyle.columns}>
+                {text("code", "상품 코드", {
+                  hint: newVersion
+                    ? "기존 상품 코드는 계속 사용합니다."
+                    : "영문 대문자, 숫자, 하이픈으로 2~40자를 입력합니다.",
+                  placeholder: "예: ELS-2026-004",
+                })}
+                {selectField(
+                  "type",
+                  "상품 유형",
+                  PRODUCT_TYPES.map((type) => ({ value: type, label: type })),
+                  (draft, value) => {
+                    draft.type = value as ProductType;
+                  },
+                )}
+              </div>
+              {!newVersion && sameCode.length > 0 && (
+                <Notice tone="warning">
+                  이미 등록한 상품 코드입니다. 이 상품의 다음 설명서 버전은 v
+                  {version}입니다.
+                </Notice>
+              )}
+              <div className={formStyle.columns}>
+                {text("issuer", doc.type === "펀드" ? "운용사" : "발행사")}
+                {text("seller", "판매사")}
+              </div>
+            </div>
+          </section>
+
+          <section
+            className={formStyle.section}
+            aria-labelledby={`${formId}-terms`}
           >
-            {newVersion ? "새 버전 등록" : "원장에 등록"}
-          </Button>
-          <p className={s.small}>
-            원장은 설명서 원문으로 지문을 다시 계산합니다. 위험등급과
-            고난도·파생 여부도 함께 기록합니다.
-          </p>
-        </section>
-      </aside>
+            <h2 id={`${formId}-terms`} tabIndex={-1}>
+              판매 조건
+            </h2>
+            <div className={formStyle.fields}>
+              <div className={formStyle.columns}>
+                {selectField(
+                  "riskGrade",
+                  "위험등급",
+                  GRADES.map((grade) => ({
+                    value: String(grade),
+                    label: gradeName(grade),
+                  })),
+                  (draft, value) => {
+                    draft.riskGrade = Number(value) as RiskGrade;
+                  },
+                )}
+                {text("targetMarket", "판매대상 고객군")}
+              </div>
+              <fieldset className={formStyle.classification}>
+                <legend>상품 속성</legend>
+                <div className={formStyle.columns}>
+                  {(
+                    [
+                      ["complex", "고난도 금융투자상품"],
+                      ["derivative", "파생결합증권"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label className={formStyle.checkOption} key={key}>
+                      <input
+                        type="checkbox"
+                        checked={doc[key]}
+                        aria-disabled={busy || undefined}
+                        onClick={(event) => {
+                          if (busy) event.preventDefault();
+                        }}
+                        onChange={(event) =>
+                          edit(key, (draft) => {
+                            draft[key] = event.target.checked;
+                          })
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div className={formStyle.columns}>
+                {text("maxLoss", "최대 손실")}
+                {text("fee", "수수료")}
+              </div>
+              {text("summary", "상품 요약", { rows: 3 })}
+            </div>
+          </section>
+
+          <section
+            className={formStyle.section}
+            aria-labelledby={`${formId}-cards`}
+          >
+            <div className={formStyle.sectionHeading}>
+              <h2 id={`${formId}-cards`} tabIndex={-1}>
+                핵심 설명 카드
+              </h2>
+              <span className={formStyle.count}>
+                {completeCards}/{PRODUCT_CARD_COUNT}장 작성
+              </span>
+            </div>
+            <p className={formStyle.sectionNote}>
+              고객은 가입 중에 카드를 차례로 봅니다. 첫 장에는 부적합 고객
+              유형과 손실 사례를 씁니다.
+            </p>
+            <div className={formStyle.cardList}>
+              {doc.cards.map((card, index) => (
+                <details
+                  className={formStyle.card}
+                  key={index}
+                  open={index === 0 || undefined}
+                >
+                  <summary>
+                    <span className={formStyle.order}>{index + 1}</span>
+                    <span className={formStyle.cardTitle}>
+                      {index === 0
+                        ? "부적합 고객 유형과 손실 사례"
+                        : card.title.trim() || `${index + 1}번 카드`}
+                    </span>
+                    {!cardError(index) && (
+                      <>
+                        <Check
+                          size={16}
+                          className={formStyle.ready}
+                          aria-hidden="true"
+                        />
+                        <span className={s.srOnly}>작성 완료</span>
+                      </>
+                    )}
+                    {submitted && cardError(index) && (
+                      <span className={formStyle.missing}>입력 필요</span>
+                    )}
+                    <ChevronDown
+                      size={18}
+                      className={formStyle.chevron}
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className={formStyle.cardFields}>
+                    {(["title", "text"] as const).map((key) => {
+                      const field = `card-${index}-${key}`;
+                      return (
+                        <ProductTextField
+                          key={key}
+                          id={`${formId}-${field}`}
+                          field={field}
+                          label={key === "title" ? "제목" : "내용"}
+                          value={card[key]}
+                          error={fieldError(field)}
+                          rows={key === "text" ? 3 : undefined}
+                          maxLength={key === "text" ? 1000 : 100}
+                          readOnly={busy}
+                          onChange={(value) =>
+                            edit(field, (draft) => {
+                              draft.cards[index][key] = value;
+                            })
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <aside className={formStyle.review}>
+          <div className={formStyle.reviewTop}>
+            <h2 tabIndex={-1} data-review-title>
+              등록 확인
+            </h2>
+            <p className={formStyle.sectionNote}>
+              등록할 설명서 버전 <strong>v{version}</strong>
+            </p>
+          </div>
+          <nav
+            className={formStyle.reviewNav}
+            aria-label="상품 설명서 입력 항목"
+          >
+            {PRODUCT_SECTIONS.map((section) => {
+              const complete =
+                section.id === "cards"
+                  ? completeCards === PRODUCT_CARD_COUNT
+                  : section.fields.every((field) => !byField.has(field));
+              const target = `${formId}-${section.id}`;
+              return (
+                <a
+                  href={`#${target}`}
+                  key={section.id}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    form.current?.ownerDocument.getElementById(target)?.focus();
+                  }}
+                >
+                  {complete ? (
+                    <Check
+                      size={16}
+                      className={formStyle.ready}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Circle size={16} aria-hidden="true" />
+                  )}
+                  <span>{section.title}</span>
+                  <span
+                    className={complete ? formStyle.ready : formStyle.stepState}
+                  >
+                    {section.id === "cards"
+                      ? `${completeCards}/${PRODUCT_CARD_COUNT}장`
+                      : complete
+                        ? "입력 완료"
+                        : "입력 필요"}
+                  </span>
+                </a>
+              );
+            })}
+          </nav>
+          <div className={formStyle.reviewActions}>
+            {stale && (
+              <Notice tone="warning">
+                새 상품 버전이 등록됐습니다. 편집을 닫고 최신 버전을 확인한 뒤
+                다시 수정하세요.
+              </Notice>
+            )}
+            {submitted && errors.length > 0 && (
+              <div className={formStyle.submitError} role="alert">
+                <p>표시된 입력 항목을 확인하세요.</p>
+                {otherErrors.length > 0 && (
+                  <ul>
+                    {otherErrors.map((error) => (
+                      <li key={error}>{error}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <Button
+              type="submit"
+              busy={busy}
+              blocked={stale || (newVersion && !changed)}
+            >
+              {newVersion ? "새 버전 등록" : "원장에 등록"}
+            </Button>
+            <p className={formStyle.hint}>
+              {newVersion && !changed
+                ? "설명서를 수정하면 새 버전을 등록할 수 있습니다."
+                : "등록한 설명서는 새 버전을 만들어 수정할 수 있습니다."}
+            </p>
+          </div>
+          <Disclosure
+            label="원장 기록 정보"
+            className={formStyle.ledgerDetails}
+          >
+            <Facts
+              rows={[
+                ["상품 ID", <code>{id ?? "—"}</code>],
+                [
+                  "설명서 지문",
+                  errors.length ? (
+                    "검사 통과 뒤 계산"
+                  ) : (
+                    <code>{productDocumentHash(source)}</code>
+                  ),
+                ],
+              ]}
+            />
+          </Disclosure>
+        </aside>
+      </form>
       <ConfirmDialog
         open={confirmCancel}
         title="편집한 내용을 버릴까요?"
@@ -375,7 +656,7 @@ function ProductForm({
           cancel();
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -410,26 +691,18 @@ export function Products({
 
   if (form)
     return (
-      <>
-        <Heading
-          title={selected ? "상품 수정" : "새 상품 만들기"}
-          description={
-            selected ? "수정한 설명서는 새 버전으로 등록합니다." : undefined
-          }
-        />
-        <ProductForm
-          base={form}
-          existing={products}
-          busy={busy}
-          run={run}
-          cancel={() => setForm(undefined)}
-          registered={(id) => {
-            setForm(undefined);
-            if (selected?.toLowerCase() !== id.toLowerCase())
-              navigate(productDetailPath(id));
-          }}
-        />
-      </>
+      <ProductForm
+        base={form}
+        existing={products}
+        busy={busy}
+        run={run}
+        cancel={() => setForm(undefined)}
+        registered={(id) => {
+          setForm(undefined);
+          if (selected?.toLowerCase() !== id.toLowerCase())
+            navigate(productDetailPath(id));
+        }}
+      />
     );
 
   if (selected)
