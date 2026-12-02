@@ -316,6 +316,22 @@
   padding: 14px 0 6px;
   color: var(--success);
 }
+.certificateNumber {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-xs);
+}
+.certificateNumber code {
+  max-width: 100%;
+  user-select: text;
+}
+.certificateCopyStatus {
+  color: var(--muted-foreground);
+  font-size: var(--type-caption);
+}
+.certificateCopyStatus:empty {
+  position: absolute;
+}
 .countdown {
   display: grid;
   gap: 2px;

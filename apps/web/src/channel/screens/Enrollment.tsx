@@ -62,6 +62,7 @@ import local from "./channel.module.css";
 import type { Run } from "../App.tsx";
 import { ActionBar, PrimaryAction, StepHeader } from "../flow.tsx";
 import { channel, recordPath, verifyPath } from "../links.ts";
+import { CertificateNumber } from "./CertificateNumber.tsx";
 
 const s = { ...ui, ...local };
 
@@ -388,8 +389,7 @@ export function Enrollment({
       content: (
         <>
           <p className={s.intro}>
-            가입 기록이 안전하게 보관됐어요. 증명서 번호로 언제든 기록을 확인할
-            수 있어요.
+            가입 기록을 바로 확인하거나 증명서 번호를 복사해 다른 기기에서 확인할 수 있어요.
           </p>
           <div className={s.certificate}>
             <div className={s.certificateHead}>
@@ -398,7 +398,7 @@ export function Enrollment({
             </div>
             <Facts
               rows={[
-                ["증명서 번호", <code>{sale.id}</code>],
+                ["증명서 번호", <CertificateNumber key={sale.id} id={sale.id} />],
                 ["상품", productName(document)],
                 ["설명서 버전", `v${sale.productVersion}`],
                 [
@@ -414,9 +414,6 @@ export function Enrollment({
             />
           </div>
           <div className={s.secondary}>
-            <Button variant="outline" asChild>
-              <Link to={verifyPath(sale.id)}>가입 기록 확인하기</Link>
-            </Button>
             <Button
               variant="outline"
               blocked={isBusy}
@@ -424,6 +421,9 @@ export function Enrollment({
             >
               <Download size={16} />
               증명서 내려받기
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to={recordPath(sale.id)}>내 가입 기록 보기</Link>
             </Button>
             <Button variant="outline" asChild onClick={finish}>
               <Link to={channel.catalog}>다른 상품 보기</Link>
@@ -453,8 +453,8 @@ export function Enrollment({
       ),
       action: (
         <PrimaryAction
-          label="내 가입 기록 보기"
-          to={recordPath(sale.id)}
+          label="가입 기록 확인하기"
+          to={verifyPath(sale.id)}
           busy={isBusy}
         />
       ),

@@ -21,6 +21,7 @@ import {
 import type { useDeploymentConfig } from "../../shared/deployment.ts";
 import { dateTime, networkName } from "../../shared/format.ts";
 import {
+  ArchiveConfigurationError,
   locateSaleLedger,
   UnknownReceiptLedger,
 } from "../../shared/sale-verification.ts";
@@ -46,6 +47,7 @@ const OUTCOMES = {
 /** 오류가 난 입력 칸. 없으면 화면 전체의 오류다. */
 type Field = "id" | "receipt" | "original";
 type Failure = { field?: Field; message: string; action?: "retry" | "contact" };
+const READ_RETRY_DELAY_MS = 750;
 
 const REFERENCE_NAMES: Record<string, string> = {
   rule: "진단 기준 등록",
@@ -159,38 +161,50 @@ export function CustomerVerify({
     setResult(undefined);
     setError(undefined);
     let needsConfiguration: ((error: unknown) => boolean) | undefined;
+    let readCode: ((error: unknown) => string | undefined) | undefined;
     try {
       const {
         createLedgerVerificationReader,
         isValidSaleId,
+        ledgerReadCode,
         needsLedgerConfiguration,
       } = await import("@finveric/core/verify");
       needsConfiguration = needsLedgerConfiguration;
+      readCode = ledgerReadCode;
       if (!isValidSaleId(saleId))
         return fail({
           field: "id",
           message: "증명서에 적힌 번호를 숫자로 입력해 주세요.",
         });
-      const located = await locateSaleLedger(
-        deployment,
-        saleId,
-        (selected) => {
-          let reader = readers.current.get(selected);
-          if (!reader) {
-            reader = createLedgerVerificationReader(selected);
-            readers.current.set(selected, reader);
-          }
-          return reader();
-        },
-        { receipt },
-      );
-      setResult({
-        deployment: located.deployment,
-        verification:
-          receipt || original
-            ? await located.ledger.verifySale(saleId, receipt, original)
-            : located.ledgerOnly,
+      const check = async () => {
+        const located = await locateSaleLedger(
+          deployment,
+          saleId,
+          (selected) => {
+            let reader = readers.current.get(selected);
+            if (!reader) {
+              reader = createLedgerVerificationReader(selected);
+              readers.current.set(selected, reader);
+            }
+            return reader();
+          },
+          { receipt },
+        );
+        return {
+          deployment: located.deployment,
+          verification:
+            receipt || original
+              ? await located.ledger.verifySale(saleId, receipt, original)
+              : located.ledgerOnly,
+        };
+      };
+      const verified = await check().catch(async (error: unknown) => {
+        if (!ledgerReadCode(error) || needsLedgerConfiguration(error))
+          throw error;
+        await new Promise((resolve) => setTimeout(resolve, READ_RETRY_DELAY_MS));
+        return check();
       });
+      setResult(verified);
     } catch (e) {
       if (e instanceof UnknownReceiptLedger) {
         fail({
@@ -200,8 +214,10 @@ export function CustomerVerify({
         });
         return;
       }
+      const code = readCode?.(e);
+      if (code) console.warn("Ledger verification read failed", code);
       fail(
-        needsConfiguration?.(e)
+        needsConfiguration?.(e) || e instanceof ArchiveConfigurationError
           ? {
               action: "contact",
               message:
@@ -210,7 +226,7 @@ export function CustomerVerify({
           : {
               action: "retry",
               message:
-                "가입 기록을 불러오지 못했어요. 다시 확인해도 같은 메시지가 나오면 판매사에 문의해 주세요.",
+                "지금은 가입 기록을 확인하지 못했어요. 번호는 그대로 두고 다시 확인해 주세요.",
             },
       );
     } finally {
@@ -239,7 +255,7 @@ export function CustomerVerify({
     <div className={s.main}>
       <Heading
         title="기록 확인"
-        description="가입할 때 받은 증명서 번호를 입력하거나 증명서 파일을 선택해 주세요."
+        description="가입 증명서 번호를 붙여 넣거나 증명서 파일을 선택해 주세요."
       />
       {/* 확인 중과 결과를 화면 낭독기에 알린다. 결과 카드는 폼 아래에 그린다. */}
       <p role="status" className={ui.srOnly}>
@@ -254,11 +270,12 @@ export function CustomerVerify({
       >
         <label className={s.field}>
           증명서 번호
-          <small>증명서에 적힌 숫자 번호예요.</small>
           <input
             ref={inputs.id}
+            name="certificate-number"
             type="text"
             inputMode="numeric"
+            autoComplete="off"
             value={id}
             readOnly={loading}
             {...fieldProps("id")}

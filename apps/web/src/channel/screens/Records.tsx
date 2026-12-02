@@ -29,6 +29,7 @@ import ui from "../../shared/ui.module.css";
 import local from "./channel.module.css";
 import { ActionBar, PrimaryAction } from "../flow.tsx";
 import { channel, recordPath, verifyPath } from "../links.ts";
+import { CertificateNumber } from "./CertificateNumber.tsx";
 
 const s = { ...ui, ...local };
 
@@ -182,7 +183,7 @@ function RecordDetail({
         <StatusBadge sale={sale} now={now} />
         <Facts
           rows={[
-            ["증명서 번호", <code>{sale.id}</code>],
+            ["증명서 번호", <CertificateNumber key={sale.id} id={sale.id} />],
             ["설명서 버전", `v${sale.productVersion}`],
             ["가입 금액", won(sale.amount)],
             [
