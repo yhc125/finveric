@@ -152,6 +152,7 @@ export function App() {
   const deployment = useDeployment(showError, DEPLOYMENT_ERROR.institution);
   const [config, setConfig] = useState<ConfigDto>();
   const configRef = useRef<ConfigDto>(undefined);
+  const legacyApproval = config?.deployment.ledgerVersion === 5;
   const [rules, setRules] = useState<RuleEntryDto[]>([]);
   const [products, setProducts] = useState<ProductEntryDto[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -370,6 +371,7 @@ export function App() {
               rules={rules}
               products={products}
               sales={sales}
+              legacyApproval={legacyApproval}
               signalCount={signalLoad === "ready" ? signals.length : undefined}
               signalLoad={signalLoad}
               busy={!!busy}
@@ -411,6 +413,7 @@ export function App() {
               load={load}
               sales={sales}
               products={products}
+              legacyApproval={legacyApproval}
               signals={signals}
               signalLoad={load === "ready" ? signalLoad : load}
               refreshSignals={load === "ready" ? refreshSignals : refresh}
@@ -425,6 +428,7 @@ export function App() {
               sales={sales}
               products={products}
               customer={customer}
+              legacyApproval={legacyApproval}
               busy={!!busy}
               action={action}
             />

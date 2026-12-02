@@ -1,7 +1,7 @@
-// v5 시연 데이터를 판매사 API로 만든다. 고객 C-0001:
-//   진단 1회차 → 가입 중단 → 진단 2·3회차 → 관리자 승인 → 부적합 ELS 청약(추가 위험 확인·녹취)
+// 현재 원장의 시연 데이터를 판매사 API로 만든다. 고객 C-0001:
+//   진단 1회차 → 가입 중단 → 진단 2·3회차 → 부적합 ELS 청약(추가 위험 확인·녹취)
 //   → 숙려 전 최종 확인 거절 → 숙려 뒤 확정, 적합 ELB 청약·확정, 사후 변경 시도 거절, 독립 검증.
-// 결과 파일은 --out(기본 .local/demo/v5)에 쓴다.
+// 결과 파일은 --out(기본 .local/demo/v6)에 쓴다.
 //
 // 사용법: npm run demo -- [--api http://127.0.0.1:3001] [--rpc <검증·시간 이동 RPC>] [--out <디렉터리>]
 // 대상 API가 쓰는 원장에 기록이 쌓인다. 실행 중인 시연 원장이 아니면 --api로 다른 API를 지정한다.
@@ -12,6 +12,7 @@ import { createTestClient, http } from "viem";
 import { environment } from "./environment.ts";
 import { verifySale } from "@finveric/core/verify";
 import {
+  CURRENT_LEDGER_VERSION,
   DEMO_CUSTOMER_NO,
   DEMO_PRODUCTS,
   PROFILE_NAMES,
@@ -32,7 +33,7 @@ const { values: options } = parseArgs({
   options: {
     api: { type: "string" },
     rpc: { type: "string" },
-    out: { type: "string", default: ".local/demo/v5" },
+    out: { type: "string", default: `.local/demo/v${CURRENT_LEDGER_VERSION}` },
   },
 });
 environment();
@@ -56,8 +57,10 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 }
 
 const { deployment, demoCustomer } = await request<ConfigDto>("/config");
-if (deployment.ledgerVersion !== 5)
-  throw new Error("판매 기록 원장 v5를 배포한 뒤 시연을 실행하세요.");
+if (deployment.ledgerVersion !== CURRENT_LEDGER_VERSION)
+  throw new Error(
+    `판매 기록 원장 v${CURRENT_LEDGER_VERSION}를 배포한 뒤 시연을 실행하세요.`,
+  );
 const dep = { ...deployment, rpcUrl: options.rpc ?? deployment.rpcUrl };
 const customerNo = DEMO_CUSTOMER_NO;
 console.log(`대상 API ${base} · 원장 ${dep.ledger} · 고객 ${customerNo}`);
@@ -98,16 +101,13 @@ await diagnose(ANSWERS[0]);
 await action(first.id, "abandon");
 console.log(`신청 ${first.id.slice(0, 12)}… 중단`);
 
-// 2. 다시 시작해 두 번 더 진단. 3회차부터 관리자 승인이 필요하다.
+// 2. 다시 시작해 두 번 더 진단한다.
 const sale = await open(els.id);
 await diagnose(ANSWERS[1]);
 const third = await diagnose(ANSWERS[2]);
-let state = await action(sale.id, "approve");
-if (!state.approvalRequired || state.approvedAttempt !== third.attempt)
-  throw new Error("관리자 승인을 확인할 수 없습니다.");
 
 // 3. 부적합 ELS 청약: 추가 위험 확인, 녹취, 핵심 설명 카드 확인.
-state = await action(sale.id, "subscribe", {
+let state = await action(sale.id, "subscribe", {
   explanationSeconds: 180,
   higherRiskConfirmed: true,
   recordingConsent: true,
@@ -142,9 +142,8 @@ if (state.status !== "confirmed")
   throw new Error("ELS 가입이 확정되지 않았습니다.");
 console.log("ELS 최종 확인 · 가입 확정");
 
-// 5. 적합 ELB 청약과 확정. 같은 3회차라 승인이 다시 필요하다(판매 ID마다 서명).
+// 5. 적합 ELB 청약과 확정.
 const bond = await open(elb.id);
-await action(bond.id, "approve");
 state = await action(bond.id, "subscribe", {
   explanationSeconds: 95,
   higherRiskConfirmed: false,

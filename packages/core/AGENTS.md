@@ -4,11 +4,11 @@
 
 | 파일              | 내용                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `src/index.ts`    | 공개 입구. 배포 설정·역할, 고객 가명 ID, 커밋먼트·회로 입력·증명 형식, 승인 원문, 증빙 형식                               |
+| `src/index.ts`    | 공개 입구. 배포 설정·역할, 고객 가명 ID, 커밋먼트·회로 입력·증명 형식, v5 승인 원문과 증빙 형식                            |
 | `src/encoding.ts` | FIELD, 정렬한 JSON(`canonical`), bigint JSON                                                                              |
 | `src/rules.ts`    | 진단 기준 원문, 검사, 기준 해시, 판정, 시연 기준 v1                                                                       |
 | `src/products.ts` | 상품 설명서, 지문, 적합·녹취 대상 계산, 시연 상품                                                                         |
-| `src/abi.ts`      | 원장 v5 ABI와 원장 오류 문구. 판매사 API·콘솔용 `LEDGER_ERRORS`(합니다체), 고객용 `CUSTOMER_LEDGER_ERRORS`(해요체)        |
+| `src/abi.ts`      | 원장 ABI와 원장 오류 문구. 판매사 API·콘솔용 `LEDGER_ERRORS`(합니다체), 고객용 `CUSTOMER_LEDGER_ERRORS`(해요체)           |
 | `src/signals.ts`  | 위험 신호 5종과 기준값                                                                                                    |
 | `src/ledger.ts`   | 원장 이벤트 읽기(`readLedger`). 감독기관 화면과 위험 신호가 쓴다                                                          |
 | `src/verify.ts`   | 독립 검증(`verifySale`). 결과는 일치·불일치·기록 없음이다. 검사 설명의 말투는 `voice`(기본 해요체, 감독기관은 합니다체)다 |

@@ -5,6 +5,7 @@ import { offlineApp } from "./offline-app.ts";
 import { responseChecker } from "./openapi-check.ts";
 import {
   CHANNEL_TAG,
+  LEGACY_OPERATIONS,
   OPERATIONS,
   TAGS,
 } from "../apps/api/src/docs/operations.ts";
@@ -143,6 +144,12 @@ test("공개 OpenAPI는 판매 채널 연동 경로와 API 키 인증만 설명�
   assert.equal(schemas.Trace, undefined);
   for (const field of ["traces", "chain", "settled"])
     assert.equal(schemas.ChannelSale.properties[field], undefined);
+  const subscribe = spec.paths["/api/sales/{id}/action/subscribe"].post;
+  const subscribeExample =
+    subscribe.responses[200].content["application/json"].example;
+  assert.equal(subscribeExample.approvalRequired, true);
+  assert.equal(subscribeExample.approvedAttempt, 3);
+  assert.ok(subscribe["x-errors"].includes("APPROVAL_REQUIRED"));
   const receipt = spec.paths["/api/sales/{id}/export/receipt"].get;
   assert.equal(
     receipt.responses[200].content["application/json"].schema.$ref,
@@ -185,7 +192,7 @@ test("내부 OpenAPI가 등록한 모든 경로를 분류와 operationId로 설�
   const routes = registeredRoutes(app.printRoutes({ commonPrefix: false }));
   assert.ok(routes.length >= 20, routes.join("\n"));
   assert.deepEqual([...documented.keys()].sort(), [...routes].sort());
-  assert.deepEqual(Object.keys(OPERATIONS).sort(), [...routes].sort());
+  assert.deepEqual(Object.keys(LEGACY_OPERATIONS).sort(), [...routes].sort());
 
   const ids = new Set<string>();
   const refs: string[] = [];
@@ -424,9 +431,10 @@ test("오류 code는 이름이 하나뿐이고, 공통 오류이거나 어떤 �
       `${code}: 어느 경로의 문서에도 없고 공통 오류도 아니다`,
     );
   // 경로만의 오류 목록(operations.ts)에는 공통 오류를 적지 않는다. 문서 생성이 더한다.
-  for (const [key, operation] of Object.entries(OPERATIONS))
-    for (const code of operation.errors ?? [])
-      assert.ok(!ERROR_CODES[code].common, `${key}: 공통 오류 ${code}`);
+  for (const operations of [OPERATIONS, LEGACY_OPERATIONS])
+    for (const [key, operation] of Object.entries(operations))
+      for (const code of operation.errors ?? [])
+        assert.ok(!ERROR_CODES[code].common, `${key}: 공통 오류 ${code}`);
   // detail은 기본 문장 뒤에 붙는다.
   assert.equal(
     errorBody("RULE_DOCUMENT_INVALID", "기준 이름을 쓰세요.").error,
@@ -460,8 +468,13 @@ test("접근 코드를 설정해도 상태 확인·설정·API 문서는 열리�
   process.env.DEMO_TOKEN = "docs-test-token-32-characters-0000000";
   t.after(() => delete process.env.DEMO_TOKEN);
   const app = await offlineApp(t);
-  for (const url of ["/api/openapi.json", "/api/docs", "/api/config"])
+  for (const url of ["/api/openapi.json", "/api/docs"])
     assert.equal((await app.inject({ url })).statusCode, 200, url);
+  const config = await app.inject({ url: "/api/config" });
+  assert.equal(config.statusCode, 200, config.body);
+  const body = config.json();
+  assert.equal(body.deployment.ledgerVersion, 5);
+  responseChecker(app.internalSwagger()).check("GET", "/api/config", 200, body);
   assert.equal((await app.inject({ url: "/api/rules" })).statusCode, 401);
   assert.equal(
     (await app.inject({ url: "/api/openapi.json?download=1" })).statusCode,

@@ -38,12 +38,13 @@ import { REVIEW_SIGNALS_PATH } from "../paths.ts";
 
 const s = { ...ui, ...client, ...local };
 
-/** 판매사 콘솔의 첫 화면. 진행 중인 판매 건, 승인 대기, 위험 신호, 적용 기준을 요약한다. */
+/** 판매사 콘솔의 첫 화면. 판매 건, 위험 신호, 적용 기준을 요약한다. */
 export function Dashboard({
   load,
   rules,
   products,
   sales,
+  legacyApproval,
   signalCount,
   signalLoad,
   busy,
@@ -53,6 +54,7 @@ export function Dashboard({
   rules: RuleEntryDto[];
   products: ProductEntryDto[];
   sales: Sale[];
+  legacyApproval: boolean;
   signalCount?: number;
   signalLoad: LoadState;
   busy: boolean;
@@ -64,7 +66,6 @@ export function Dashboard({
   const subscribed = sales.filter((sale) => sale.status === "subscribed");
   const cooling = subscribed.filter((sale) => inCooling(sale, now)).length;
   const confirmed = sales.filter((sale) => sale.status === "confirmed");
-  const approvals = sales.filter(awaitingApproval);
   const recent = [...sales]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 6);
@@ -88,12 +89,16 @@ export function Dashboard({
       unit: "건",
       to: "/review",
     },
-    {
-      label: "관리자 승인 대기",
-      value: count(approvals.length),
-      unit: "건",
-      to: "/review?status=approval",
-    },
+    ...(legacyApproval
+      ? [
+          {
+            label: "관리자 승인 대기",
+            value: count(sales.filter(awaitingApproval).length),
+            unit: "건",
+            to: "/review?status=approval",
+          },
+        ]
+      : []),
     {
       label: "위험 신호",
       value: signalCount ?? "—",
@@ -111,7 +116,9 @@ export function Dashboard({
       {load === "ready" && !rule && !selling.length && (
         <RegisterNotice busy={busy} register={register} />
       )}
-      <div className={`${s.stats} ${s.dashboardStats}`}>
+      <div
+        className={`${s.stats} ${legacyApproval ? s.dashboardStatsLegacy : s.dashboardStats}`}
+      >
         {stats.map((stat) =>
           loading ? (
             <div className={s.stat} key={stat.label} aria-hidden="true">

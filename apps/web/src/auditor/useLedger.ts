@@ -1,4 +1,4 @@
-// 감독기관 화면의 원장 읽기. 판매사 API 없이 지정 RPC에서 원장 v5 이벤트를 읽는다.
+// 감독기관 화면의 원장 읽기. 지정 RPC에서 현재 원장의 이벤트를 읽는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Deployment } from "@finveric/core";
 import {

@@ -26,11 +26,12 @@
 | 판매 건 대조                        | `verifySale`(`voice: "hapnida"`). 원장만, 판매사 제출 자료, 파일 중 하나와 함께 대조한다 |
 | 판매사 제출 자료(증명서·원본)       | `GET /api/sales/:id/export/receipt`, `/original`. 분쟁 조회에서만 받는다                 |
 | 위험 신호                           | `computeSignals`(판매사 콘솔과 같은 함수)                                                |
-| 검증 설정                           | 사이트 루트의 `/deployment.json`(`useDeployment`). 원장 v5만 읽는다                      |
+| 검증 설정                           | 현재 원장은 `/deployment.json`(`useDeployment`), 기존 v5 판매 건 대조는 `/deployment-v5.json`(`locateSaleLedger`) |
 
 - 이 페이지는 판매사 API에 POST를 보내지 않는다. 기록을 바꾸는 기능을 넣지 않는다.
 - 판정, 해시, 신호는 `packages/core`를 쓴다. 화면에서 다시 구현하지 않는다. 버전 사이의 차이(`diff.ts`)와 보고서 형식(`report.ts`)만 여기에 둔다.
 - 원장은 `useLedger`가 한 번 읽고 모든 화면이 함께 쓴다. 분쟁 조회와 보고서는 대조 직전에 다시 읽는다.
+- 기존 v5 증명서의 판매 건은 `src/shared/sale-verification.ts`의 `locateSaleLedger`로 찾는다. 배포 설정이 지정한 체인과 원장 주소를 사용한다.
 - 분쟁 조회는 원장만 대조한 결과와 제출 자료를 넣은 결과를 함께 만든다. "원장 기록과 가입 조건"과 "제출 자료 대조"를 따로 표시한다.
 - 결과는 `일치`, `불일치`, `기록 없음`만 쓴다. 불일치는 주의 색, 아이콘, 글자로 함께 표시한다.
 - 블록 번호와 거래 해시는 "블록·거래 보기"나 접은 영역에 둔다. 판매 ID, 해시, 주소는 `code`(identifier 글꼴)로 쓴다.

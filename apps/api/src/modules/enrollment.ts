@@ -5,6 +5,7 @@ import {
   isSuitable,
   productDisplayName,
   recordingHash,
+  requiresManagerApproval,
   type MockRecording,
   type Product,
 } from "@finveric/core";
@@ -56,11 +57,14 @@ export async function open(
   const sale = await publicSale(svc, record);
   if (intent && sale.latestAttempt === 0)
     throw new CodedError("DIAGNOSIS_REQUIRED");
-  if (intent === "requestApproval" && !sale.approvalRequired)
-    throw new CodedError("APPROVAL_NOT_NEEDED");
-  if (intent && sale.approvalRequired) {
-    record.approvalRequested = true;
-    sale.approvalRequested = true;
+  // v6은 이전 클라이언트가 보낸 승인 요청을 일반 신청으로 처리한다.
+  if (intent && svc.dep.ledgerVersion === 5) {
+    if (intent === "requestApproval" && !sale.approvalRequired)
+      throw new CodedError("APPROVAL_NOT_NEEDED");
+    if (sale.approvalRequired) {
+      record.approvalRequested = true;
+      sale.approvalRequested = true;
+    }
   }
   svc.repository.add(record);
   return sale;
@@ -125,7 +129,12 @@ export async function subscribe(
   const protectedSale = isProtectedSale(product.document, diagnosis, suitable);
   if (!suitable && !request.higherRiskConfirmed)
     throw new CodedError("HIGHER_RISK_CONFIRMATION_REQUIRED");
-  if (attempt >= 3 && record.approval?.attempt !== attempt)
+  const approvalRequired = requiresManagerApproval(
+    svc.dep.ledgerVersion,
+    attempt,
+  );
+  const approval = approvalRequired ? record.approval : undefined;
+  if (approvalRequired && approval?.attempt !== attempt)
     throw new CodedError(
       "APPROVAL_REQUIRED",
       `최신 회차는 ${attempt}회차입니다.`,
@@ -150,7 +159,7 @@ export async function subscribe(
       !suitable,
       recording ? recordingHash(recording.text) : `0x${"0".repeat(64)}`,
       BigInt(record.amount),
-      attempt >= 3 ? record.approval!.signature : "0x",
+      approval?.signature ?? "0x",
     ],
     {
       event: "SaleSubscribed",

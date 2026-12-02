@@ -89,7 +89,7 @@ const revertName = (error: unknown) =>
     : undefined;
 
 test(
-  "실제 회로·EVM·API·독립 검증으로 v5 판매 절차 전체를 검증한다",
+  "실제 회로·EVM·API·독립 검증으로 v6 판매 절차 전체를 검증한다",
   { timeout: 300_000 },
   async (t) => {
     // 새로 받은 저장소에는 .local이 없다.
@@ -159,7 +159,7 @@ test(
       BigInt(COOLING_PERIOD),
     ]);
     const dep: Deployment = {
-      ledgerVersion: 5,
+      ledgerVersion: 6,
       proofKeyHash: proofKeyHash(),
       chainId: 31337,
       ledger,
@@ -294,8 +294,9 @@ test(
         assert.equal(rules.length, 1);
         assert.equal(rules[0].registered, false);
         assert.equal(rules[0].hash, ruleHash(DEMO_RULE));
-        const config = await request("/config");
+        const config = await request<ConfigDto>("/config");
         assert.deepEqual(config.demoCustomer, { number: CUSTOMER, ref });
+        assert.equal(config.deployment.ledgerVersion, 6);
         assert.equal(config.deployment.coolingPeriod, COOLING_PERIOD);
       },
     );
@@ -527,18 +528,6 @@ test(
         );
         firstTx = first.txHash;
         gas.recordDiagnosis = await gasOf(first.txHash);
-        // 3회차 미만이면 관리자 승인 대상이 아니다.
-        await reject("/sales", 409, "APPROVAL_NOT_NEEDED", {
-          productId: els.id,
-          customerNo: CUSTOMER,
-          intent: "requestApproval",
-        });
-        await reject(
-          `/sales/${draft.id}/action/approve`,
-          409,
-          "APPROVAL_NOT_NEEDED",
-          {},
-        );
         const abandoned = await action(draft.id, "abandon");
         assert.equal(abandoned.status, "abandoned");
         await reject(
@@ -565,7 +554,7 @@ test(
           },
         );
         const third = await diagnose(ANSWERS[2]);
-        // 진단 회차가 늘어도 기존 초안은 승인 대기가 되지 않는다.
+        // 이전 판매 채널에서 승인 요청을 보내도 v6는 초안만 만든다.
         assert.deepEqual(await request("/sales?scope=work"), []);
         const approvalRequest = await request<SaleDto>("/sales", {
           productId: els.id,
@@ -573,14 +562,13 @@ test(
           expectedVersion: 1,
           intent: "requestApproval",
         });
-        assert.equal(approvalRequest.approvalRequested, true);
-        const work = await request<SaleDto[]>("/sales?scope=work");
-        assert.deepEqual(
-          work.map((sale) => sale.id),
-          [approvalRequest.id],
-        );
-        await action(approvalRequest.id, "abandon");
+        assert.equal(approvalRequest.status, "draft");
+        assert.equal(approvalRequest.latestAttempt, 3);
+        assert.equal(approvalRequest.approvalRequired, false);
+        assert.equal(approvalRequest.approvalRequested, undefined);
+        assert.equal(approvalRequest.approvedAttempt, undefined);
         assert.deepEqual(await request("/sales?scope=work"), []);
+        await action(approvalRequest.id, "abandon");
         assert.equal(
           service.repository.diagnoses(ref).find((d) => d.attempt === 2)
             ?.reassessmentReason,
@@ -741,7 +729,7 @@ test(
     );
 
     await t.test(
-      "3회차 청약은 관리자 승인, 부적합은 추가 위험 확인, 녹취 대상은 녹취 동의가 필요하다",
+      "3회차도 승인 없이 청약하고 추가 위험 확인과 녹취 동의 요건을 적용한다",
       async () => {
         const before = await blockNumber();
         const body = {
@@ -749,50 +737,18 @@ test(
           higherRiskConfirmed: true,
           recordingConsent: true,
         };
-        assert.match(
-          await reject(
-            `/sales/${saleId}/action/subscribe`,
-            409,
-            "APPROVAL_REQUIRED",
-            body,
-          ),
-          /관리자 승인/,
-        );
         await reject(
           `/sales/${saleId}/action/approve`,
           409,
-          "APPROVAL_ATTEMPT_CHANGED",
-          { expectedAttempt: 2, reason: "circumstances_reviewed" },
+          "APPROVAL_NOT_NEEDED",
+          {
+            expectedAttempt: 3,
+            reason: "correction_reviewed",
+            reviewBasis: ["diagnosis_history", "risk_signals"],
+          },
         );
+        assert.equal(service.find(saleId).approval, undefined);
         assert.equal(service.find(saleId).approvalReviews, undefined);
-        const approved = await action(saleId, "approve", {
-          expectedAttempt: 3,
-          reason: "correction_reviewed",
-          reviewBasis: ["diagnosis_history", "risk_signals"],
-        });
-        const reviews = structuredClone(service.find(saleId).approvalReviews!);
-        assert.equal(reviews.length, 1);
-        assert.equal(reviews[0].attempt, 3);
-        assert.equal(reviews[0].reason, "correction_reviewed");
-        assert.deepEqual(reviews[0].reviewBasis, [
-          "diagnosis_history",
-          "risk_signals",
-        ]);
-        assert.ok(Number.isFinite(Date.parse(reviews[0].reviewedAt)));
-        await action(saleId, "approve", { reason: "circumstances_reviewed" });
-        assert.deepEqual(
-          service.find(saleId).approvalReviews,
-          reviews,
-          "중복 요청은 승인 근거를 덮어쓰지 않는다",
-        );
-        assert.equal(approved.approvalRequired, true);
-        assert.equal(approved.approvedAttempt, 3);
-        assert.deepEqual(
-          (await request<SaleDto[]>("/sales?scope=work")).map(
-            (sale) => sale.id,
-          ),
-          [saleId],
-        );
         assert.match(
           await reject(
             `/sales/${saleId}/action/subscribe`,
@@ -825,8 +781,11 @@ test(
         assert.equal(subscribed.status, "subscribed");
         assert.equal(subscribed.suitable, false);
         assert.equal(subscribed.protectedSale, true);
+        assert.equal(subscribed.approvalRequired, false);
+        assert.equal(subscribed.approvalRequested, undefined);
+        assert.equal(subscribed.approvedAttempt, undefined);
         assert.equal(subscribed.chain?.attempt, 3);
-        assert.equal(subscribed.chain?.approved, true);
+        assert.equal(subscribed.chain?.approved, false);
         assert.equal(subscribed.chain?.higherRiskConfirmed, true);
         assert.equal(
           subscribed.coolingEndsAt,
@@ -909,7 +868,6 @@ test(
           "SETTLEMENT_NOT_ALLOWED",
           {},
         );
-        await action(bond.id, "approve");
         const subscribed = await action(bond.id, "subscribe", {
           explanationSeconds: 45,
           higherRiskConfirmed: false,
@@ -930,7 +888,6 @@ test(
           productId: els.id,
           customerNo: CUSTOMER,
         });
-        await action(withdrawn.id, "approve");
         await action(withdrawn.id, "subscribe", {
           explanationSeconds: 120,
           higherRiskConfirmed: true,
@@ -1124,6 +1081,22 @@ test(
       async () => {
         await request<SaleDto>(`/sales/${saleId}`);
         const spec = (await app.inject({ url: "/api/openapi.json" })).json();
+        const subscribe = spec.paths["/api/sales/{id}/action/subscribe"].post;
+        const subscribeExample =
+          subscribe.responses[200].content["application/json"].example;
+        assert.equal(subscribeExample.approvalRequired, false);
+        assert.equal(subscribeExample.approvedAttempt, undefined);
+        assert.ok(!subscribe["x-errors"].includes("APPROVAL_REQUIRED"));
+        assert.deepEqual(
+          spec.paths["/api/sales"].post.requestBody.content["application/json"]
+            .schema.properties.intent.enum,
+          ["subscribe"],
+        );
+        const internalSpec = app.internalSwagger() as any;
+        const approve =
+          internalSpec.paths["/api/sales/{id}/action/approve"].post;
+        assert.equal(approve.deprecated, true);
+        assert.equal(approve.responses[200], undefined);
         const channel = Object.values<Record<string, any>>(spec.paths)
           .flatMap((item) => Object.values<any>(item))
           .filter((op) => op.tags[0] === "판매 채널 연동")
@@ -1262,10 +1235,6 @@ test(
           recovered.repository.diagnoses(ref).find((d) => d.attempt === 2)
             ?.reassessmentReason,
           "correction",
-        );
-        assert.deepEqual(
-          recovered.find(saleId).approvalReviews,
-          service.find(saleId).approvalReviews,
         );
         assert.equal(
           recovered

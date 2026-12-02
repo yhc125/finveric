@@ -48,6 +48,7 @@ export function Review({
   load,
   sales,
   products,
+  legacyApproval,
   signals,
   signalLoad,
   refreshSignals,
@@ -55,6 +56,7 @@ export function Review({
   load: LoadState;
   sales: Sale[];
   products: ProductEntryDto[];
+  legacyApproval: boolean;
   signals: SignalDto[];
   signalLoad: LoadState;
   refreshSignals: () => unknown;
@@ -92,7 +94,12 @@ export function Review({
           refresh={refreshSignals}
         />
       ) : (
-        <SaleList load={load} sales={sales} products={products} />
+        <SaleList
+          load={load}
+          sales={sales}
+          products={products}
+          legacyApproval={legacyApproval}
+        />
       )}
     </>
   );
@@ -103,16 +110,23 @@ function SaleList({
   load,
   sales,
   products,
+  legacyApproval,
 }: {
   load: LoadState;
   sales: Sale[];
   products: ProductEntryDto[];
+  legacyApproval: boolean;
 }) {
   const now = nowSeconds();
   const { search } = useLocation();
   const [params, setParams] = useSearchParams();
   const status = params.get("status");
-  const filter = WORK_STATUS_KEYS.find((key) => key === status) ?? "";
+  const statuses = legacyApproval
+    ? WORK_STATUS_KEYS
+    : WORK_STATUS_KEYS.filter(
+        (key) => key !== "approval" && key !== "approved",
+      );
+  const filter = statuses.find((key) => key === status) ?? "";
   const setFilter = (key: StatusKey | "") =>
     setParams(key ? { status: key } : {}, { replace: true });
   const ordered = [...sales].sort((a, b) =>
@@ -130,7 +144,7 @@ function SaleList({
         판매 건을 불러오고 있습니다.
       </LoadingStatus>
       <div className={s.chips} role="group" aria-label="판매 건 상태 필터">
-        {(["", ...WORK_STATUS_KEYS] as const).map((key) =>
+        {(["", ...statuses] as const).map((key) =>
           loading ? (
             <Skeleton key={key || "all"} width="5.25rem" height="2.5rem" />
           ) : (
@@ -160,7 +174,7 @@ function SaleList({
                 <th scope="col">회차</th>
                 <th scope="col">적합성</th>
                 <th scope="col">녹취·숙려</th>
-                <th scope="col">관리자 승인</th>
+                {legacyApproval && <th scope="col">관리자 승인</th>}
                 <th scope="col">기록 시각</th>
                 <DetailColumn label="판매 건 상세" />
               </tr>
@@ -176,7 +190,7 @@ function SaleList({
                     "4rem",
                     "2.5rem",
                     "2.75rem",
-                    "3.25rem",
+                    ...(legacyApproval ? ["3.25rem"] : []),
                     "7.25rem",
                   ]}
                 />
@@ -202,17 +216,20 @@ function SaleList({
                       </td>
                       <td>{yesNo(record.suitable, "적합", "부적합")}</td>
                       <td>{yesNo(record.protectedSale, "대상", "—")}</td>
-                      <td>
-                        {awaitingApproval(record) ? (
-                          <Badge tone="warning">승인 필요</Badge>
-                        ) : record.chain?.approved ||
-                          (record.status === "draft" &&
-                            record.approvedAttempt === record.latestAttempt) ? (
-                          "승인"
-                        ) : (
-                          "—"
-                        )}
-                      </td>
+                      {legacyApproval && (
+                        <td>
+                          {awaitingApproval(record) ? (
+                            <Badge tone="warning">승인 필요</Badge>
+                          ) : record.chain?.approved ||
+                            (record.status === "draft" &&
+                              record.approvedAttempt ===
+                                record.latestAttempt) ? (
+                            "승인"
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
                       <td>
                         {dateTime(
                           record.chain
@@ -239,7 +256,11 @@ function SaleList({
           ) : load === "ready" ? (
             <Empty
               title="아직 판매 건이 없습니다"
-              text="고객이 관리자 승인을 요청하거나 청약을 제출하면 여기에 표시됩니다."
+              text={
+                legacyApproval
+                  ? "고객이 관리자 승인을 요청하거나 청약을 제출하면 여기에 표시됩니다."
+                  : "고객이 청약을 제출하면 여기에 표시됩니다."
+              }
             >
               <Button variant="outline" asChild>
                 <a href={CHANNEL_APP_HREF} target="_blank" rel="noreferrer">

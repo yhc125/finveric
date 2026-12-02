@@ -36,9 +36,8 @@ const CHANNEL_ERROR_TEXT: Partial<
     description: "증명서 발급에 필요한 청약 기록을 확인하지 못했습니다.",
   },
   LEDGER_UNAUTHORIZED: {
-    message:
-      "권한을 확인하지 못했습니다. 청약 상태와 관리자 승인을 확인하세요.",
-    description: "원장이 처리 권한 또는 관리자 승인을 확인하지 못했습니다.",
+    message: "원장이 요청을 처리할 권한을 확인하지 못했습니다.",
+    description: "원장 계약이 호출자의 권한을 확인하지 못했습니다.",
   },
 };
 

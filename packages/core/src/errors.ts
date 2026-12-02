@@ -316,21 +316,19 @@ const CODES = {
   SALE_ABANDONED: {
     type: "wrong_state",
     message: "중단한 신청입니다. 고객이 다시 가입하려면 새로 신청해야 합니다.",
-    description: "중단한 신청에 청약이나 관리자 승인을 요청했습니다.",
+    description: "중단한 신청에 청약이나 다른 상태 변경을 요청했습니다.",
   },
   SALE_ALREADY_SUBSCRIBED: {
     type: "wrong_state",
     message:
       "이미 청약한 신청입니다. 판매 건을 다시 읽어 현재 상태를 확인하세요.",
     description:
-      "청약한 판매 건에 신청 중단이나 관리자 승인을 요청했습니다. 같은 청약 요청은 오류 없이 판매 건을 돌려줍니다.",
+      "청약한 판매 건의 청약 전 상태를 바꾸도록 요청했습니다. 같은 청약 요청은 현재 판매 건을 돌려줍니다.",
   },
   APPROVAL_NOT_NEEDED: {
     type: "wrong_state",
-    message:
-      "승인할 필요가 없는 신청입니다. 3회차 미만 진단한 고객은 승인 없이 청약할 수 있습니다.",
-    description:
-      "최신 회차가 3 미만인 고객의 신청에 관리자 승인을 요청했습니다.",
+    message: "이 신청은 관리자 승인이 필요 없습니다. 청약을 진행하세요.",
+    description: "관리자 승인 대상이 아닌 신청에 승인을 요청했습니다.",
   },
   APPROVAL_ATTEMPT_CHANGED: {
     type: "wrong_state",

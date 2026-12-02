@@ -54,7 +54,7 @@ function approvalText(sale: Sale) {
       : `필요 · ${attempt}회차`;
 }
 
-function SaleDetailSkeleton() {
+function SaleDetailSkeleton({ legacyApproval }: { legacyApproval: boolean }) {
   return (
     <div aria-hidden="true">
       <div className={s.reviewGrid}>
@@ -73,18 +73,20 @@ function SaleDetailSkeleton() {
               "5rem",
               "8rem",
               "3rem",
-              "5rem",
+              ...(legacyApproval ? ["5rem"] : []),
               "4rem",
             ]}
           />
         </div>
         <div className={s.stack}>
-          <div className={`${s.panel} ${s.pad} ${s.detailSkeletonCard}`}>
-            <Skeleton width="6rem" height="1.25rem" />
-            <Skeleton width="75%" />
-            <FactsSkeleton widths={["7rem"]} />
-            <Skeleton width="7.5rem" height="2.5rem" />
-          </div>
+          {legacyApproval && (
+            <div className={`${s.panel} ${s.pad} ${s.detailSkeletonCard}`}>
+              <Skeleton width="6rem" height="1.25rem" />
+              <Skeleton width="75%" />
+              <FactsSkeleton widths={["7rem"]} />
+              <Skeleton width="7.5rem" height="2.5rem" />
+            </div>
+          )}
           <div className={`${s.panel} ${s.pad}`}>
             <Skeleton width="5.5rem" height="1.25rem" />
             <FactsSkeleton widths={["50%", "45%", "52%"]} />
@@ -101,12 +103,13 @@ function SaleDetailSkeleton() {
   );
 }
 
-/** 판매 건의 회차 이력과 필수 확인, 관리자 승인, 타임라인. */
+/** 판매 건의 회차 이력, 필수 확인 및 타임라인. */
 export function SaleDetail({
   load,
   sales,
   products,
   customer,
+  legacyApproval,
   busy,
   action,
 }: {
@@ -114,6 +117,7 @@ export function SaleDetail({
   sales: Sale[];
   products: ProductEntryDto[];
   customer?: CustomerDto;
+  legacyApproval: boolean;
   busy: boolean;
   action: (
     id: string,
@@ -161,7 +165,7 @@ export function SaleDetail({
       <>
         {heading}
         {load === "loading" ? (
-          <SaleDetailSkeleton />
+          <SaleDetailSkeleton legacyApproval={legacyApproval} />
         ) : load === "failed" ? (
           <Empty
             title="판매 건을 불러오지 못했습니다"
@@ -206,7 +210,7 @@ export function SaleDetail({
   return (
     <>
       {heading}
-      {/* 판매 건 기록(왼쪽)과 승인·타임라인(오른쪽)을 비슷한 높이로 나란히 둔다. 진단 회차 표는 아래 화면 너비의 줄에 둔다. */}
+      {/* 판매 건과 타임라인을 나란히 둔다. 진단 회차 표는 그 아래에 둔다. */}
       <div className={s.reviewGrid}>
         <section className={`${s.panel} ${s.pad}`}>
           <div className={s.row}>
@@ -252,7 +256,9 @@ export function SaleDetail({
                 "설명 확인 시간",
                 sale.chain ? `${sale.chain.explanationSeconds}초` : "청약 전",
               ],
-              ["관리자 승인", approvalText(sale)],
+              ...(legacyApproval
+                ? ([["관리자 승인", approvalText(sale)]] as [string, string][])
+                : []),
               [
                 "결제 기록",
                 sale.settled
@@ -263,7 +269,7 @@ export function SaleDetail({
               ],
             ]}
           />
-          {awaitingApproval(sale) && (
+          {legacyApproval && awaitingApproval(sale) && (
             <Notice tone="warning">
               {sale.latestAttempt}회차 진단한 고객입니다. 회차 이력과 위험
               신호를 확인한 뒤 승인하세요. 승인은 이 판매 ID와 최신 회차에
@@ -272,108 +278,115 @@ export function SaleDetail({
           )}
         </section>
         <div className={s.stack}>
-          <section className={`${s.panel} ${s.pad}`}>
-            {/* 승인하면 버튼이 사라진다. 초점은 이 제목으로 옮긴다. */}
-            <h2 id="approval-title" tabIndex={-1}>
-              관리자 승인
-            </h2>
-            <p>
-              FINVERIC 자체 내부통제 정책에 따라 누적 3회차 이상 진단한 고객의
-              청약은 소비자보호 담당의 승인이 필요합니다. 일별 횟수와 별개이며
-              법정 횟수 기준이 아닙니다.
-            </p>
-            {knownCustomer && (
+          {legacyApproval && (
+            <section className={`${s.panel} ${s.pad}`}>
+              {/* 승인하면 버튼이 사라진다. 초점은 이 제목으로 옮긴다. */}
+              <h2 id="approval-title" tabIndex={-1}>
+                관리자 승인
+              </h2>
               <p>
-                오늘 진단 {counts.dailyDiagnoses}회 · 그중 재진단{" "}
-                {counts.dailyReassessments}회 (한국 시간)
+                FINVERIC 자체 내부통제 정책에 따라 누적 3회차 이상 진단한 고객의
+                청약은 소비자보호 담당의 승인이 필요합니다. 일별 횟수와 별개이며
+                법정 횟수 기준이 아닙니다.
               </p>
-            )}
-            <Facts rows={[["승인 상태", approvalText(sale)]]} />
-            {awaitingApproval(sale) && (
-              <div className={s.stack}>
-                <SelectField
-                  label="승인 사유 (선택)"
-                  value={approvalRequest.reason ?? ""}
-                  blocked={busy}
-                  options={[
-                    { value: "", label: "선택하지 않음" },
-                    {
-                      value: "correction_reviewed",
-                      label: "응답 정정 사유 검토",
-                    },
-                    {
-                      value: "circumstances_reviewed",
-                      label: "상황 변경 사유 검토",
-                    },
-                    {
-                      value: "reconfirmation_reviewed",
-                      label: "재확인 사유 검토",
-                    },
-                  ]}
-                  onChange={(value) =>
-                    updateReview({
-                      reason: (value || undefined) as ApproveRequest["reason"],
-                    })
-                  }
-                />
-                <fieldset>
-                  <legend>검토 근거 (선택)</legend>
-                  {(
-                    [
-                      ["diagnosis_history", "진단 회차 이력"],
-                      ["risk_signals", "위험 신호"],
-                      ["customer_confirmation", "고객 확인 자료"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label key={value} className={s.field}>
-                      <input
-                        type="checkbox"
-                        checked={
-                          approvalRequest.reviewBasis?.includes(value) ?? false
-                        }
-                        aria-disabled={busy}
-                        onChange={(event) => {
-                          if (busy) return;
-                          const basis = (
-                            approvalRequest.reviewBasis ?? []
-                          ).filter((item) => item !== value);
-                          if (event.target.checked) basis.push(value);
-                          updateReview({
-                            reviewBasis: basis.length ? basis : undefined,
-                          });
-                        }}
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </fieldset>
-                <p className={s.small}>
-                  선택한 사유·근거와 승인 시각은 오프체인에 보관합니다. 검토
-                  사실 자체를 증명하지는 않습니다.
+              {knownCustomer && (
+                <p>
+                  오늘 진단 {counts.dailyDiagnoses}회 · 그중 재진단{" "}
+                  {counts.dailyReassessments}회 (한국 시간)
                 </p>
-              </div>
-            )}
-            {awaitingApproval(sale) && (
-              <Button
-                busy={busy}
-                onClick={async () => {
-                  const approved = await action(
-                    sale.id,
-                    "approve",
-                    "관리자 승인 서명을 만들고 있습니다",
-                    "관리자 승인을 기록했습니다.",
-                    { ...approvalRequest, expectedAttempt: sale.latestAttempt },
-                  );
-                  if (approved) focusElement("approval-title");
-                }}
-              >
-                회차 이력을 확인하고 승인
+              )}
+              <Facts rows={[["승인 상태", approvalText(sale)]]} />
+              {awaitingApproval(sale) && (
+                <div className={s.stack}>
+                  <SelectField
+                    label="승인 사유 (선택)"
+                    value={approvalRequest.reason ?? ""}
+                    blocked={busy}
+                    options={[
+                      { value: "", label: "선택하지 않음" },
+                      {
+                        value: "correction_reviewed",
+                        label: "응답 정정 사유 검토",
+                      },
+                      {
+                        value: "circumstances_reviewed",
+                        label: "상황 변경 사유 검토",
+                      },
+                      {
+                        value: "reconfirmation_reviewed",
+                        label: "재확인 사유 검토",
+                      },
+                    ]}
+                    onChange={(value) =>
+                      updateReview({
+                        reason: (value ||
+                          undefined) as ApproveRequest["reason"],
+                      })
+                    }
+                  />
+                  <fieldset>
+                    <legend>검토 근거 (선택)</legend>
+                    {(
+                      [
+                        ["diagnosis_history", "진단 회차 이력"],
+                        ["risk_signals", "위험 신호"],
+                        ["customer_confirmation", "고객 확인 자료"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label key={value} className={s.field}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            approvalRequest.reviewBasis?.includes(value) ??
+                            false
+                          }
+                          aria-disabled={busy}
+                          onChange={(event) => {
+                            if (busy) return;
+                            const basis = (
+                              approvalRequest.reviewBasis ?? []
+                            ).filter((item) => item !== value);
+                            if (event.target.checked) basis.push(value);
+                            updateReview({
+                              reviewBasis: basis.length ? basis : undefined,
+                            });
+                          }}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <p className={s.small}>
+                    선택한 사유·근거와 승인 시각은 오프체인에 보관합니다. 검토
+                    사실 자체를 증명하지는 않습니다.
+                  </p>
+                </div>
+              )}
+              {awaitingApproval(sale) && (
+                <Button
+                  busy={busy}
+                  onClick={async () => {
+                    const approved = await action(
+                      sale.id,
+                      "approve",
+                      "관리자 승인 서명을 만들고 있습니다",
+                      "관리자 승인을 기록했습니다.",
+                      {
+                        ...approvalRequest,
+                        expectedAttempt: sale.latestAttempt,
+                      },
+                    );
+                    if (approved) focusElement("approval-title");
+                  }}
+                >
+                  회차 이력을 확인하고 승인
+                </Button>
+              )}
+              <Button variant="outline" asChild>
+                <Link to={saleTracePath(sale.id, search)}>처리 근거 보기</Link>
               </Button>
-            )}
-            <Button variant="outline" asChild>
-              <Link to={saleTracePath(sale.id, search)}>처리 근거 보기</Link>
-            </Button>
-          </section>
+            </section>
+          )}
           <section className={`${s.panel} ${s.pad}`}>
             <h2>타임라인</h2>
             <ol className={s.timeline}>
@@ -385,6 +398,11 @@ export function SaleDetail({
                 </li>
               ))}
             </ol>
+            {!legacyApproval && (
+              <Button variant="outline" asChild>
+                <Link to={saleTracePath(sale.id, search)}>처리 근거 보기</Link>
+              </Button>
+            )}
           </section>
         </div>
       </div>

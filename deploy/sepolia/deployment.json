@@ -1,10 +1,10 @@
 {
-  "ledgerVersion": 5,
+  "ledgerVersion": 6,
   "proofKeyHash": "af6d422af94b1229af8387ed4434ee3f51e1f1ad10a19ac91494a52aa37df1cb",
   "chainId": 11155111,
-  "ledger": "0x2911aac787a7a4bfabcfd50be30a888591850258",
+  "ledger": "0x3ca2b305aa13c2fa018915bc4b6b4fd0697ba4b2",
   "verifier": "0x18dd12f1d5ce7de67b5290c0bde735cb5d6c593f",
-  "blockNumber": "12147136",
+  "blockNumber": "12255737",
   "rpcUrl": "https://ethereum-sepolia-rpc.publicnode.com",
   "coolingPeriod": 60,
   "roles": {
@@ -15,5 +15,5 @@
     "infrastructure": "0xcA87530C396da694768454685dc4557349294fc4"
   },
   "verifierCodeHash": "0xd121cdcd019fd5e4bf8b3be96163cdb49f2c3ee5fb0a85711bd129cb1806e461",
-  "ledgerCodeHash": "0xac12c44ae02ac1d2d8a848dbff58d03f6c2b38150aea739592c948dc4b800889"
+  "ledgerCodeHash": "0xbf916805e7caf3d37575f52797597dee7d6ab2aa9145bf1c91876731f203a2cf"
 }

@@ -10,18 +10,16 @@ interface IVerifier {
     ) external view returns (bool);
 }
 
-/// @notice 판매 기록 원장 v5. 진단 기준과 상품 버전을 등록하고, 진단 회차·청약·최종 확인을 단계마다 기록한다.
+/// @notice 판매 기록 원장 v6. 진단 기준과 상품 버전을 등록하고, 진단 회차·청약·최종 확인을 단계마다 기록한다.
 /// 기록을 고치거나 지우는 함수는 없다. 시연용이다. 자금은 움직이지 않는다.
 contract FundLedger {
     uint256 public constant FIELD =
         21888242871839275222246405745257275088548364400416034343698204186575808495617;
-    uint256 public constant ledgerVersion = 5;
-    string private constant APPROVAL_DOMAIN = "FINVERIC_APPROVAL_V5";
-    uint256 private constant MAX_CANONICAL_S =
-        0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0;
+    uint256 public constant ledgerVersion = 6;
 
     IVerifier public immutable verifier;
     address public immutable seller;
+    /// @dev v5와 같은 생성자와 조회 ABI를 유지하기 위한 주소다.
     address public immutable approver;
     address public immutable customer;
     address public immutable infrastructure;
@@ -69,6 +67,7 @@ contract FundLedger {
         bool suitable;
         bool protectedSale;
         bool higherRiskConfirmed;
+        // v5 판매 기록을 같은 ABI로 읽는다. v6에서는 항상 false다.
         bool approved;
         Status status;
         uint64 subscribedAt;
@@ -116,6 +115,7 @@ contract FundLedger {
         uint32 explanationSeconds
     );
     event HigherRiskConfirmed(uint256 indexed saleId);
+    /// @dev v5 이력을 같은 ABI로 읽기 위해 선언한다. v6에서는 내보내지 않는다.
     event ManagerApproved(uint256 indexed saleId, uint32 attempt);
     event RecordingAttached(uint256 indexed saleId, bytes32 recordingHash);
     event EnrollmentConfirmed(uint256 indexed saleId, uint256 indexed customerRef);
@@ -237,7 +237,7 @@ contract FundLedger {
     // ── 2. 적합성·설명·청약 (고객 키) ────────────────────────────
 
     /// @notice 청약. 최신 회차, 최신 상품 버전, 적합성과 필요한 확인 기록을 검사한다.
-    /// @param approval 회차가 3 이상이면 승인자의 EIP-191 서명(65바이트). 아니면 무시한다.
+    /// @dev 마지막 인자는 v5와 같은 호출 형식을 유지하기 위해 남긴다. v6에서는 읽지 않는다.
     function subscribe(
         uint256 saleId,
         uint256 customerRef,
@@ -248,7 +248,7 @@ contract FundLedger {
         bool higherRiskConfirmed,
         bytes32 recordingHash,
         uint256 amount,
-        bytes calldata approval
+        bytes calldata
     ) external only(customer) {
         Sale storage s = sales[saleId];
         if (saleId == 0 || saleId >= FIELD || s.status != Status.None || amount == 0) revert InvalidState();
@@ -264,8 +264,6 @@ contract FundLedger {
         bool protectedSale = product.complex || (product.derivative && (diagnosis.elderly || !suitable));
         if (!suitable && !higherRiskConfirmed) revert MissingRecords();
         if (protectedSale && recordingHash == bytes32(0)) revert MissingRecords();
-        bool approvalRequired = attempt >= 3;
-        if (approvalRequired) _checkApproval(saleId, customerRef, attempt, approval);
 
         s.customerRef = customerRef;
         s.productId = productId;
@@ -275,7 +273,6 @@ contract FundLedger {
         s.suitable = suitable;
         s.protectedSale = protectedSale;
         s.higherRiskConfirmed = !suitable;
-        s.approved = approvalRequired;
         if (protectedSale) s.recordingHash = recordingHash;
         s.amount = amount;
         s.status = Status.Subscribed;
@@ -293,30 +290,7 @@ contract FundLedger {
             explanationSeconds
         );
         if (!suitable) emit HigherRiskConfirmed(saleId);
-        if (approvalRequired) emit ManagerApproved(saleId, attempt);
         if (protectedSale) emit RecordingAttached(saleId, recordingHash);
-    }
-
-    function _checkApproval(uint256 saleId, uint256 customerRef, uint32 attempt, bytes calldata approval)
-        private
-        view
-    {
-        if (approval.length != 65) revert MissingRecords();
-        bytes32 r;
-        bytes32 s;
-        uint8 v;
-        assembly ("memory-safe") {
-            r := calldataload(approval.offset)
-            s := calldataload(add(approval.offset, 32))
-            v := byte(0, calldataload(add(approval.offset, 64)))
-        }
-        if ((v != 27 && v != 28) || uint256(s) > MAX_CANONICAL_S) revert Unauthorized();
-        bytes32 approvalHash = keccak256(
-            abi.encode(APPROVAL_DOMAIN, block.chainid, address(this), saleId, customerRef, attempt)
-        );
-        bytes32 digest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", approvalHash));
-        address signer = ecrecover(digest, v, r, s);
-        if (signer == address(0) || signer != approver) revert Unauthorized();
     }
 
     // ── 3·4. 숙려와 최종 확인, 철회 (고객 키) ─────────────────────

@@ -1,6 +1,5 @@
-// 관리자 승인: 3회차 이상 진단한 고객의 청약 전에 소비자보호 담당이 회차 이력을 보고 서명한다.
-// 서명은 원장 거래 없이 보관하고, 고객의 청약 거래에 함께 담는다. 원장이 승인자 키로 확인한다.
-import { approvalDigest } from "@finveric/core";
+// v5 청약 호환. 소비자보호 담당이 회차 이력을 검토하고, 고객의 청약 거래에 담을 승인 서명을 만든다.
+import { approvalDigest, requiresManagerApproval } from "@finveric/core";
 import type { ApproveRequest } from "@finveric/core/api";
 import { CodedError } from "../errors.ts";
 import type { FundService } from "../service.ts";
@@ -14,6 +13,7 @@ export async function approve(
   record: StoredSale,
   request: ApproveRequest = {},
 ) {
+  if (svc.dep.ledgerVersion !== 5) throw new CodedError("APPROVAL_NOT_NEEDED");
   await ensureDraft(svc, record);
   const attempt = await readAttemptCount(svc, record.customerRef);
   if (
@@ -21,7 +21,8 @@ export async function approve(
     request.expectedAttempt !== attempt
   )
     throw new CodedError("APPROVAL_ATTEMPT_CHANGED");
-  if (attempt < 3) throw new CodedError("APPROVAL_NOT_NEEDED");
+  if (!requiresManagerApproval(svc.dep.ledgerVersion, attempt))
+    throw new CodedError("APPROVAL_NOT_NEEDED");
   if (record.approval?.attempt === attempt) return;
   const previousApproval = record.approval;
   const previousReviews = record.approvalReviews;

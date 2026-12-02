@@ -10,8 +10,6 @@ interface Vm {
         address emitter;
     }
 
-    function addr(uint256 privateKey) external returns (address);
-    function sign(uint256 privateKey, bytes32 digest) external returns (uint8 v, bytes32 r, bytes32 s);
     function prank(address) external;
     function warp(uint256) external;
     function expectRevert(bytes4) external;
@@ -55,11 +53,10 @@ contract StubVerifier is IVerifier {
 contract FundLedgerTest {
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     address constant SELLER = address(12);
+    address constant APPROVER = address(13);
     address constant CUSTOMER = address(14);
     address constant INFRA = address(15);
-    uint256 constant APPROVER_KEY = 12345;
     uint64 constant COOLING = 60;
-    uint256 constant CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141;
     uint256 constant RULE = 1111;
     uint256 constant RULE_2 = 2222;
     uint256 constant ALICE = 101;
@@ -75,7 +72,7 @@ contract FundLedgerTest {
 
     function setUp() public {
         verifier = new StubVerifier();
-        ledger = new FundLedger(address(verifier), SELLER, vm.addr(APPROVER_KEY), CUSTOMER, INFRA, COOLING);
+        ledger = new FundLedger(address(verifier), SELLER, APPROVER, CUSTOMER, INFRA, COOLING);
         vm.prank(SELLER);
         ledger.registerRule(RULE, 1, "rule-v1");
         vm.prank(SELLER);
@@ -112,18 +109,6 @@ contract FundLedgerTest {
         );
     }
 
-    function signApproval(uint256 key, uint256 saleId, uint256 customerRef, uint32 attempt)
-        internal
-        returns (bytes memory)
-    {
-        bytes32 hash = keccak256(
-            abi.encode("FINVERIC_APPROVAL_V5", block.chainid, address(ledger), saleId, customerRef, attempt)
-        );
-        bytes32 digest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", hash));
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, digest);
-        return abi.encodePacked(r, s, v);
-    }
-
     function status(uint256 saleId) internal view returns (FundLedger.Status) {
         return ledger.getSale(saleId).status;
     }
@@ -158,7 +143,7 @@ contract FundLedgerTest {
         vm.prank(CUSTOMER);
         ledger.recordSettlement(1);
         require(ledger.ruleCount() == 1 && ledger.latestProductVersion(ELS) == 1);
-        require(ledger.ledgerVersion() == 5 && ledger.coolingPeriod() == COOLING);
+        require(ledger.ledgerVersion() == 6 && ledger.coolingPeriod() == COOLING);
     }
 
     function testConstructorRejectsSharedOrMissingRoles() public {
@@ -378,39 +363,26 @@ contract FundLedgerTest {
         require(ledger.getSale(3).protectedSale && !ledger.getSale(3).suitable);
     }
 
-    function testThirdAttemptNeedsApproverSignature() public {
+    function testThirdAndLaterAttemptsIgnoreLegacyApproval() public {
         diagnose(ALICE, 1, 3, 3, false);
         diagnose(ALICE, 2, 4, 2, false);
         diagnose(ALICE, 3, 5, 2, false);
-        vm.expectRevert(FundLedger.MissingRecords.selector);
-        subscribeAs(1, ALICE, FUND, 3, false, bytes32(0), "");
-        vm.expectRevert(FundLedger.Unauthorized.selector);
-        subscribeAs(1, ALICE, FUND, 3, false, bytes32(0), signApproval(12346, 1, ALICE, 3));
-        // 승인은 판매 ID, 고객 가명 ID, 회차에 묶인다.
-        vm.expectRevert(FundLedger.Unauthorized.selector);
-        subscribeAs(1, ALICE, FUND, 3, false, bytes32(0), signApproval(APPROVER_KEY, 2, ALICE, 3));
-        vm.expectRevert(FundLedger.Unauthorized.selector);
-        subscribeAs(1, ALICE, FUND, 3, false, bytes32(0), signApproval(APPROVER_KEY, 1, ALICE, 2));
-
-        bytes memory signature = signApproval(APPROVER_KEY, 1, ALICE, 3);
-        bytes32 r;
-        bytes32 s;
-        uint8 v;
-        assembly ("memory-safe") {
-            r := mload(add(signature, 32))
-            s := mload(add(signature, 64))
-            v := byte(0, mload(add(signature, 96)))
-        }
-        bytes memory highS =
-            abi.encodePacked(r, bytes32(CURVE_ORDER - uint256(s)), v == 27 ? uint8(28) : uint8(27));
-        vm.expectRevert(FundLedger.Unauthorized.selector);
-        subscribeAs(1, ALICE, FUND, 3, false, bytes32(0), highS);
 
         vm.recordLogs();
-        subscribeAs(1, ALICE, FUND, 3, false, bytes32(0), signature);
+        subscribeAs(1, ALICE, FUND, 3, false, bytes32(0), "");
         Vm.Log[] memory logs = vm.getRecordedLogs();
-        require(logs.length == 2 && logs[1].topics[0] == FundLedger.ManagerApproved.selector);
-        require(abi.decode(logs[1].data, (uint32)) == 3 && ledger.getSale(1).approved);
+        require(logs.length == 1 && logs[0].topics[0] == FundLedger.SaleSubscribed.selector);
+        FundLedger.Sale memory sale = ledger.getSale(1);
+        require(sale.status == FundLedger.Status.Subscribed && sale.attempt == 3 && !sale.approved);
+
+        diagnose(ALICE, 4, 5, 2, false);
+        bytes memory invalidSignature = new bytes(65);
+        vm.recordLogs();
+        subscribeAs(2, ALICE, FUND, 4, false, bytes32(0), invalidSignature);
+        logs = vm.getRecordedLogs();
+        require(logs.length == 1 && logs[0].topics[0] == FundLedger.SaleSubscribed.selector);
+        sale = ledger.getSale(2);
+        require(sale.status == FundLedger.Status.Subscribed && sale.attempt == 4 && !sale.approved);
     }
 
     function testSubscribeUsesLatestAttemptAndProductVersion() public {

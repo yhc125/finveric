@@ -7,6 +7,7 @@ import {
 import { proofKeyHash } from "../../../scripts/artifacts.ts";
 import {
   computeSignals,
+  CURRENT_LEDGER_VERSION,
   DEMO_CUSTOMER_NO,
   type Deployment,
   type ProductDocument,
@@ -126,8 +127,13 @@ export class FundService {
   // ── 시작 검사 ───────────────────────────────────────────────
 
   async initialize() {
-    if (this.dep.ledgerVersion !== 5)
-      throw new Error("판매 기록 원장 v5를 배포한 뒤 서버를 다시 시작하세요.");
+    if (
+      this.dep.ledgerVersion !== 5 &&
+      this.dep.ledgerVersion !== CURRENT_LEDGER_VERSION
+    )
+      throw new Error(
+        `판매 기록 원장 v${CURRENT_LEDGER_VERSION}을 배포한 뒤 서버를 다시 시작하세요.`,
+      );
     if (this.dep.proofKeyHash !== proofKeyHash())
       throw new Error(
         "증명 키와 배포한 Verifier가 다릅니다. 같은 키로 원장을 다시 배포하세요.",
@@ -144,7 +150,10 @@ export class FundService {
       readLedgerVersion(this),
       readCoolingPeriod(this),
     ]);
-    if (version !== 5n || Number(cooling) !== this.dep.coolingPeriod)
+    if (
+      version !== BigInt(this.dep.ledgerVersion) ||
+      Number(cooling) !== this.dep.coolingPeriod
+    )
       throw new Error(
         "원장 버전이나 숙려 시간이 배포 설정과 다릅니다. 원장을 다시 배포하세요.",
       );

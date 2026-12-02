@@ -3,6 +3,7 @@ import {
   fieldHex,
   isProtectedSale,
   isSuitable,
+  requiresManagerApproval,
   SALE_STATUSES,
   type EvidenceReceipt,
   type OriginalAttempt,
@@ -61,9 +62,13 @@ export async function publicSale(
     createdAt: record.createdAt,
     status,
     latestAttempt,
-    approvalRequired: attempt >= 3,
-    ...(record.approvalRequested ? { approvalRequested: true } : {}),
-    ...(record.approval ? { approvedAttempt: record.approval.attempt } : {}),
+    approvalRequired: requiresManagerApproval(svc.dep.ledgerVersion, attempt),
+    ...(svc.dep.ledgerVersion === 5 && record.approvalRequested
+      ? { approvalRequested: true }
+      : {}),
+    ...(svc.dep.ledgerVersion === 5 && record.approval
+      ? { approvedAttempt: record.approval.attempt }
+      : {}),
     ...(suitable === undefined ? {} : { suitable, protectedSale }),
     ...(subscribed && chain.protectedSale
       ? { coolingEndsAt: Number(chain.subscribedAt) + svc.dep.coolingPeriod }

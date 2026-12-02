@@ -207,10 +207,10 @@ export function App() {
     // 읽기에 성공하면 앞선 읽기 실패의 오류를 지운다. 처리 실패의 오류는 그대로 둔다.
     setFailure((current) => (current?.load ? undefined : current));
   }, [request]);
-  /** 화면을 막지 않고 다시 읽는다. 승인 대기·숙려 화면이 쓴다. */
+  /** 화면을 막지 않고 판매 상태를 다시 읽는다. */
   const refresh = useCallback(() => reload().catch(() => undefined), [reload]);
   /**
-   * 판매 건 하나만 다시 읽는다. 승인 대기처럼 몇 초마다 확인하는 화면이 쓴다.
+   * v5 승인 대기 화면에서 판매 건 하나만 다시 읽는다.
    * 전체를 다시 읽으면 요청 4번이라 요청 한도(분당 120번)를 빨리 쓴다.
    */
   const refreshSale = useCallback(
@@ -235,7 +235,7 @@ export function App() {
       setLoad((current) => (current === "loading" ? "failed" : current));
     });
   }, [reload, verifying]);
-  // 관리자 승인은 판매사 콘솔(다른 탭)에서 한다. 이 탭으로 돌아오면 다시 읽는다.
+  // 이 탭으로 돌아오면 다른 화면에서 바뀐 판매 상태를 다시 읽는다.
   useEffect(() => {
     if (verifying) return;
     const onVisible = () => {
@@ -285,13 +285,14 @@ export function App() {
     (sale) => sale.customerRef.toLowerCase() === customer?.ref.toLowerCase(),
   );
   const draft = ownSales.find((sale) => sale.id === draftId);
+  const legacyApproval = config?.deployment.ledgerVersion === 5;
   const ongoing = ownSales.filter(
     (sale) =>
       sale.status === "subscribed" ||
       (sale.status === "draft" &&
-        (sale.approvalRequested ||
-          sale.submissionPending ||
-          sale.approvedAttempt !== undefined)),
+        (sale.submissionPending ||
+          (legacyApproval &&
+            (sale.approvalRequested || sale.approvedAttempt !== undefined)))),
   );
   const activeDraft =
     ongoing.find((sale) => sale.id === draftId) ??

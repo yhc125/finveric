@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, openSync } from "node:fs";
 import { createPublicClient, http } from "viem";
+import { CURRENT_LEDGER_VERSION } from "@finveric/core";
 import { environment } from "./environment.ts";
 import { proofKeyHash } from "./artifacts.ts";
 // @ts-expect-error The portable binary resolver is a JavaScript entry point.
@@ -98,7 +99,7 @@ try {
       const dep = deployment("local");
       // 원장 버전이나 증명 키가 바뀌면 새 주소에 다시 배포한다. 이전 원장의 기록은 그 주소에 남는다.
       needsDeploy =
-        dep.ledgerVersion !== 5 ||
+        dep.ledgerVersion !== CURRENT_LEDGER_VERSION ||
         !(await rpc.getCode({ address: dep.ledger })) ||
         dep.proofKeyHash !== proofKeyHash();
     }

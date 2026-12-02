@@ -647,7 +647,7 @@ const deploymentSchema = responseSchema<Wire<Deployment>>(
   "Deployment",
   "공개 검증 설정. 감독기관과 고객은 이 원장 주소와 코드 지문으로 기록을 대조합니다.",
   {
-    ledgerVersion: { const: 5 },
+    ledgerVersion: { enum: [5, 6] },
     proofKeyHash: {
       type: "string",
       pattern: "^[0-9a-f]{64}$",

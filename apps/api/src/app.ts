@@ -115,8 +115,14 @@ export async function createApp(service = new FundService()) {
     },
   });
   // 경로보다 먼저 등록한다. 이후에 등록한 경로로 /api/openapi.json을 만든다.
-  await app.register(swagger, openApiOptions(PUBLIC_PATHS, "integration"));
-  await app.register(swagger, openApiOptions(PUBLIC_PATHS, "internal"));
+  await app.register(
+    swagger,
+    openApiOptions(PUBLIC_PATHS, "integration", service.dep.ledgerVersion),
+  );
+  await app.register(
+    swagger,
+    openApiOptions(PUBLIC_PATHS, "internal", service.dep.ledgerVersion),
+  );
   app.decorateRequest("demoCustomerNo");
   app.decorateRequest("channelKey", false);
   app.addHook("preHandler", async (req, reply) => {

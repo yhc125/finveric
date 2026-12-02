@@ -21,7 +21,24 @@ const pages = {
  * 공개 검증 설정(deployment*.json). scripts/deploy.ts와 scripts/dev.ts가 이곳에 쓴다.
  * 격리한 검사 환경은 FINVERIC_DEPLOYMENT_DIR로 다른 디렉터리를 지정한다.
  */
-const deploymentDir = process.env.FINVERIC_DEPLOYMENT_DIR ?? page("./public");
+const deploymentDir = process.env.FINVERIC_DEPLOYMENT_DIR;
+const sepolia = process.env.NETWORK === "sepolia";
+
+function deploymentFiles(name: string) {
+  if (deploymentDir) return [`${deploymentDir}/${name}`];
+  if (sepolia && name === "deployment.json")
+    return [
+      page("../../.local/deployment-sepolia.json"),
+      page("../../deploy/sepolia/deployment.json"),
+    ];
+  if (name === "deployment-v5.json")
+    return [
+      sepolia
+        ? page("../../deploy/sepolia/deployment-v5.json")
+        : page("../../.local/deployment-local-v5.json"),
+    ];
+  return [page(`./public/${name}`)];
+}
 
 /**
  * 개발 서버를 배포와 같은 경로로 맞춘다.
@@ -39,9 +56,10 @@ function devServerPaths(): Plugin {
           req.url = `/${app}/index.html`;
           return next();
         }
-        const name = path.match(/^\/(deployment(?:-v[1-3])?\.json)$/)?.[1];
-        const file = name && `${deploymentDir}/${name}`;
-        if (!file || !existsSync(file)) return next();
+        const name = path.match(/^\/(deployment(?:-v[1-5])?\.json)$/)?.[1];
+        if (!name) return next();
+        const file = deploymentFiles(name).find(existsSync);
+        if (!file) return next();
         res.setHeader("content-type", "application/json; charset=utf-8");
         res.setHeader("cache-control", "no-store");
         createReadStream(file).pipe(res);

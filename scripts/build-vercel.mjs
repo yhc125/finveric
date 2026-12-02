@@ -51,8 +51,24 @@ if (deployment.proofKeyHash !== keyHash)
   fail("증명 키가 배포한 Verifier와 다릅니다. 배포 때 쓴 키를 사용하세요.");
 if (deployment.chainId !== chainIds[network])
   fail(`배포 설정의 체인 ID가 ${network}와 다릅니다.`);
-if (deployment.ledgerVersion !== 5)
-  fail("판매 기록 원장 v5 배포 설정이 필요합니다.");
+if (deployment.ledgerVersion !== 6)
+  fail("판매 기록 원장 v6 배포 설정이 필요합니다.");
+const releaseArchive = `${release}/deployment-v5.json`;
+const archive = (
+  network === "local"
+    ? [releaseArchive, ".local/deployment-local-v5.json"]
+    : [releaseArchive]
+).find(existsSync);
+if (network === "sepolia" && !archive)
+  fail(`${releaseArchive}에 원장 v5 설정을 보존하세요.`);
+if (archive) {
+  const archivedDeployment = JSON.parse(readFileSync(archive, "utf8"));
+  if (
+    archivedDeployment.ledgerVersion !== 5 ||
+    archivedDeployment.chainId !== chainIds[network]
+  )
+    fail(`${archive}는 ${network} 원장 v5 배포 설정이어야 합니다.`);
+}
 
 // 웹 빌드(apps/web/dist)를 그대로 사이트 루트에 둔다.
 // 진입 화면은 /, 판매사 콘솔은 /client/, 감독기관은 /auditor/, 증권사 앱 예시는 /channel/이다.
@@ -74,6 +90,7 @@ writeFileSync(
   `${out}/static/deployment.json`,
   JSON.stringify(deployment, null, 2) + "\n",
 );
+if (archive) cpSync(archive, `${out}/static/deployment-v5.json`);
 
 const func = `${out}/functions/api.func`;
 await build({

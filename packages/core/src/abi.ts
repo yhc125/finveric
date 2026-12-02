@@ -56,7 +56,7 @@ export const verifierAbi = parseAbi([
  */
 export const LEDGER_ERRORS = {
   Unauthorized:
-    "권한이 없는 계정이거나 승인 서명이 맞지 않습니다. 역할 키와 관리자 승인을 확인하세요.",
+    "원장 요청이 허용되지 않았습니다. 계정의 역할과 요청에 필요한 서명을 확인하세요.",
   InvalidVersion:
     "등록하지 않았거나 최신이 아닌 기준·상품 버전입니다. 최신 버전으로 다시 신청하세요.",
   InvalidState:
@@ -66,7 +66,7 @@ export const LEDGER_ERRORS = {
   InvalidAttempt:
     "진단 회차가 맞지 않습니다. 이미 기록한 회차는 바꿀 수 없습니다. 새 회차로 진단하세요.",
   MissingRecords:
-    "필수 확인 기록이 빠졌습니다. 설명 시간, 추가 위험 확인, 녹취 동의, 관리자 승인을 확인하세요.",
+    "필수 확인 기록이 빠졌습니다. 설명 확인, 추가 위험 확인, 녹취 동의 등 상품에 필요한 기록을 확인하세요.",
   TooEarly:
     "숙려기간이 아직 지나지 않았습니다. 숙려기간이 끝난 뒤 다시 요청하세요.",
 } as const;

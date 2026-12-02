@@ -38,9 +38,20 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
+export const CURRENT_LEDGER_VERSION = 6;
+export type LedgerVersion = 5 | typeof CURRENT_LEDGER_VERSION;
+
+/** v5 청약에는 누적 3회차부터 판매사 승인 서명이 필요했다. */
+export function requiresManagerApproval(
+  ledgerVersion: LedgerVersion,
+  attempt: number,
+): boolean {
+  return ledgerVersion === 5 && attempt >= 3;
+}
+
 /** 공개 검증 설정. `.local/deployment-<network>.json`과 `deploy/<network>/deployment.json`. */
 export interface Deployment {
-  ledgerVersion: 5;
+  ledgerVersion: LedgerVersion;
   proofKeyHash: string;
   chainId: 31337 | 11155111;
   ledger: Address;

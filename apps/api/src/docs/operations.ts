@@ -41,12 +41,12 @@ export const TAGS = [
   {
     name: "판매 채널 연동",
     description:
-      "증권사 앱이 고객 한 명의 진단과 가입을 처리할 때 부르는 API입니다. 기준·상품 조회, 완료한 진단 기록, 관리자 승인 요청, 청약, 최종 확인, 철회, 증빙 내려받기가 있습니다.",
+      "판매 채널이 기준과 상품을 조회하고, 고객의 투자성향 진단과 청약을 기록합니다. 가입을 확정하거나 철회하고 고객 증명서를 내려받을 수 있습니다.",
   },
   {
     name: "판매사 콘솔",
     description:
-      "판매사 직원이 콘솔에서 쓰는 API입니다. 진단 기준과 상품 등록, 관리자 승인, 결제 기록, 판매 건과 처리 기록 조회가 있습니다.",
+      "판매사 직원이 진단 기준과 상품을 관리하고 판매 건과 처리 기록을 확인합니다.",
   },
   {
     name: "시스템",
@@ -70,6 +70,7 @@ export type Operation = {
   tag: Tag;
   summary: string;
   description: string;
+  deprecated?: boolean;
   /** 성공(2xx)과 그 경로만의 응답. 오류 응답은 `errors`와 공통 오류로 문서 생성이 만든다. */
   responses: Record<number, SuccessResponse>;
   /**
@@ -86,7 +87,7 @@ const [els] = DEMO_PRODUCTS;
 
 // ── 판매 건 응답 예시 ───────────────────────────────────────
 // 경로마다 그 결과 상태의 예시를 둔다. 없으면 문서 화면이 스키마의 첫 값으로 예시를 만들어서 모든 응답이 status: draft로 보인다.
-// 시연 고객(3회차, 관리자 승인 필요)이 고난도 ELS(부적합, 녹취·숙려 대상)에 가입하는 흐름이다.
+// 고객이 3회차 진단을 받고 고난도 ELS에 가입하는 예시다. 부적합이며 녹취·숙려 대상이다.
 // 숙려 시간은 시연 값 60초다. 원장 거래 기록의 `detail`(거래 영수증)은 길어서 예시에서 뺀다.
 const SALE_ID =
   "4271985206413397846153087021933850614795261143808975106625139452705981023416";
@@ -143,6 +144,7 @@ const confirmTrace = ledgerTrace(
 );
 /** 원장 getSale 결과. status는 1 청약, 2 확정, 3 철회다. */
 const chainSale = (
+  legacyApproval: boolean,
   status: 1 | 2 | 3,
   at: { confirmedAt?: number; withdrawnAt?: number; settledAt?: number } = {},
 ): NonNullable<SaleDto["chain"]> => ({
@@ -156,7 +158,7 @@ const chainSale = (
   suitable: false,
   protectedSale: true,
   higherRiskConfirmed: true,
-  approved: true,
+  approved: legacyApproval,
   status,
   subscribedAt: String(SUBSCRIBED_AT),
   confirmedAt: String(at.confirmedAt ?? 0),
@@ -165,6 +167,7 @@ const chainSale = (
 });
 /** 판매 건 예시. 필드 순서는 실제 응답(`apps/api/src/modules/records.ts`)과 같다. */
 const saleExample = (
+  legacyApproval: boolean,
   status: SaleStatus,
   traces: TraceDto[],
   chain?: NonNullable<SaleDto["chain"]>,
@@ -177,7 +180,7 @@ const saleExample = (
   createdAt: iso(OPENED_AT),
   status,
   latestAttempt: 3,
-  approvalRequired: true,
+  approvalRequired: legacyApproval,
   ...(traces.includes(approvalTrace) ? { approvedAttempt: 3 } : {}),
   suitable: false,
   protectedSale: true,
@@ -187,56 +190,65 @@ const saleExample = (
   submissionPending: false,
   traces,
 });
-const SALE_EXAMPLES = {
-  draft: { ...saleExample("draft", []), approvalRequested: true },
-  approved: saleExample("draft", [approvalTrace]),
-  abandoned: saleExample("abandoned", [
-    {
-      id: "0f6b2c1e-4d7a-4e3b-9c58-1a2d3e4f5a09",
-      at: iso(OPENED_AT + 60),
-      saleId: SALE_ID,
-      customerRef: CUSTOMER_REF,
-      source: "판매 채널",
-      action: "가입 중단",
-      status: "confirmed",
+function saleExamplesFor(legacyApproval: boolean) {
+  const example = (
+    status: SaleStatus,
+    traces: TraceDto[],
+    chain?: NonNullable<SaleDto["chain"]>,
+  ) => saleExample(legacyApproval, status, traces, chain);
+  const chain = (status: 1 | 2 | 3, at?: Parameters<typeof chainSale>[2]) =>
+    chainSale(legacyApproval, status, at);
+  const approval = legacyApproval ? [approvalTrace] : [];
+  return {
+    draft: {
+      ...example("draft", []),
+      ...(legacyApproval ? { approvalRequested: true } : {}),
     },
-  ]),
-  subscribed: saleExample(
-    "subscribed",
-    [approvalTrace, subscribeTrace],
-    chainSale(1),
-  ),
-  confirmed: saleExample(
-    "confirmed",
-    [approvalTrace, subscribeTrace, confirmTrace],
-    chainSale(2, { confirmedAt: CONFIRMED_AT }),
-  ),
-  withdrawn: saleExample(
-    "withdrawn",
-    [
-      approvalTrace,
-      subscribeTrace,
-      ledgerTrace(3, "customer", "withdraw", "SaleWithdrawn", CONFIRMED_AT),
-    ],
-    chainSale(3, { withdrawnAt: CONFIRMED_AT }),
-  ),
-  settled: saleExample(
-    "confirmed",
-    [
-      approvalTrace,
-      subscribeTrace,
-      confirmTrace,
-      ledgerTrace(
-        4,
-        "infrastructure",
-        "recordSettlement",
-        "SettlementRecorded",
-        CONFIRMED_AT + 60,
-      ),
-    ],
-    chainSale(2, { confirmedAt: CONFIRMED_AT, settledAt: CONFIRMED_AT + 60 }),
-  ),
-} satisfies Record<string, SaleDto>;
+    approved: example("draft", approval),
+    abandoned: example("abandoned", [
+      {
+        id: "0f6b2c1e-4d7a-4e3b-9c58-1a2d3e4f5a09",
+        at: iso(OPENED_AT + 60),
+        saleId: SALE_ID,
+        customerRef: CUSTOMER_REF,
+        source: "판매 채널",
+        action: "가입 중단",
+        status: "confirmed",
+      },
+    ]),
+    subscribed: example("subscribed", [...approval, subscribeTrace], chain(1)),
+    confirmed: example(
+      "confirmed",
+      [...approval, subscribeTrace, confirmTrace],
+      chain(2, { confirmedAt: CONFIRMED_AT }),
+    ),
+    withdrawn: example(
+      "withdrawn",
+      [
+        ...approval,
+        subscribeTrace,
+        ledgerTrace(3, "customer", "withdraw", "SaleWithdrawn", CONFIRMED_AT),
+      ],
+      chain(3, { withdrawnAt: CONFIRMED_AT }),
+    ),
+    settled: example(
+      "confirmed",
+      [
+        ...approval,
+        subscribeTrace,
+        confirmTrace,
+        ledgerTrace(
+          4,
+          "infrastructure",
+          "recordSettlement",
+          "SettlementRecorded",
+          CONFIRMED_AT + 60,
+        ),
+      ],
+      chain(2, { confirmedAt: CONFIRMED_AT, settledAt: CONFIRMED_AT + 60 }),
+    ),
+  } satisfies Record<string, SaleDto>;
+}
 const sale = (description: string, example: SaleDto) => ({
   200: { description, schema: saleSchema, example },
 });
@@ -261,7 +273,10 @@ export const PARAMETER_EXAMPLES: Record<string, string> = {
 /** API 키 ID 예시. 경로 이름이 `id`라서 판매 ID 예시와 따로 둔다. */
 export const API_KEY_ID_EXAMPLE = "key_3f9a1c2b7d4e";
 
-export const OPERATIONS: Record<string, Operation> = {
+const operationsFor = (
+  legacyApproval: boolean,
+  saleExamples = saleExamplesFor(legacyApproval),
+): Record<string, Operation> => ({
   "GET /api/config": {
     operationId: "getConfig",
     tag: "시스템",
@@ -332,36 +347,49 @@ export const OPERATIONS: Record<string, Operation> = {
   "POST /api/sales": {
     operationId: "openSale",
     tag: "판매 채널 연동",
-    summary: "청약 준비 또는 관리자 승인 요청",
-    description:
-      "고객이 청약을 누른 경우 intent에 subscribe, 관리자 승인을 요청한 경우 requestApproval을 보냅니다. expectedVersion으로 고객이 확인한 설명서 버전을 보냅니다. 최신 버전과 다르면 거절합니다. 응답의 판매 ID는 승인 상태 조회와 청약에 씁니다. 승인 대상이면 판매사 담당자가 콘솔에서 처리합니다. 원장 거래는 subscribeSale에서 보냅니다.",
+    summary: legacyApproval ? "청약 준비 또는 관리자 승인 요청" : "청약 준비",
+    description: [
+      legacyApproval
+        ? "고객이 청약을 누르면 `intent`에 `subscribe`를 보냅니다. 고객이 관리자 승인을 요청하면 `requestApproval`을 보냅니다."
+        : "고객이 청약을 제출하면 `intent`에 `subscribe`를 보내 판매 ID를 발급합니다.",
+      "`expectedVersion`으로 고객이 확인한 설명서 버전을 보냅니다. 최신 버전과 다르면 요청을 거절합니다.",
+      ...(legacyApproval
+        ? [
+            "승인 대상이면 판매사 담당자가 콘솔에서 처리합니다. `getSale`로 승인 상태를 확인합니다.",
+          ]
+        : []),
+      "발급한 판매 ID로 `subscribeSale`을 호출하면 원장에 청약을 기록합니다.",
+    ].join(" "),
     responses: sale(
-      "판매 ID와 승인 요청 여부(status: draft)",
-      SALE_EXAMPLES.draft,
+      legacyApproval
+        ? "판매 ID와 승인 요청 여부(status: draft)"
+        : "판매 ID를 발급한 건(status: draft)",
+      saleExamples.draft,
     ),
     errors: [
       "PRODUCT_NOT_REGISTERED",
       "PRODUCT_VERSION_CHANGED",
       "DIAGNOSIS_REQUIRED",
-      "APPROVAL_NOT_NEEDED",
+      ...(legacyApproval ? ["APPROVAL_NOT_NEEDED" as const] : []),
       "STORED_RECORD_MISMATCH",
     ],
     example: {
       productId: els.id,
       customerNo: DEMO_CUSTOMER_NO,
       expectedVersion: 1,
-      intent: "requestApproval",
+      intent: legacyApproval ? "requestApproval" : "subscribe",
     } satisfies OpenSaleRequest,
   },
   "GET /api/sales/:id": {
     operationId: "getSale",
     tag: "판매 채널 연동",
     summary: "판매 건 조회",
-    description:
-      "판매 건의 상태, 적합 여부, 승인 여부와 최종 확인 가능 시각을 돌려줍니다. 청약 뒤의 상태는 원장에서 읽습니다.",
+    description: legacyApproval
+      ? "판매 건의 상태, 적합 여부, 승인 여부와 최종 확인 가능 시각을 돌려줍니다. 청약 뒤의 상태는 원장에서 읽습니다."
+      : "판매 건의 상태, 적합 여부와 최종 확인 가능 시각을 돌려줍니다. 청약 뒤의 상태는 원장에서 읽습니다.",
     responses: sale(
       "판매 건. 예시는 숙려 중인 청약입니다(status: subscribed).",
-      SALE_EXAMPLES.subscribed,
+      saleExamples.subscribed,
     ),
     errors: ["SALE_NOT_FOUND", "STORED_RECORD_MISMATCH"],
   },
@@ -369,15 +397,23 @@ export const OPERATIONS: Record<string, Operation> = {
     operationId: "subscribeSale",
     tag: "판매 채널 연동",
     summary: "청약",
-    description:
-      "FINVERIC이 샌드박스의 고객 역할 키로 청약 거래를 보냅니다. 부적합이면 `higherRiskConfirmed`에 true를 보냅니다. 녹취·숙려 대상이면 `recordingConsent`에 true를 보내며, 서버는 예시 녹취록의 지문을 기록합니다. 최신 진단이 3회차 이상이면 판매사 담당자의 승인이 필요합니다. `getSale`로 승인 상태를 확인합니다. 조건이 빠지면 409와 `code`를 돌려줍니다. 같은 판매 ID가 이미 청약 상태이면 기존 상태를 돌려줍니다.",
+    description: [
+      "FINVERIC이 샌드박스의 고객 역할 키로 청약 거래를 보냅니다.",
+      "부적합이면 `higherRiskConfirmed`에 true를 보냅니다. 녹취·숙려 대상이면 `recordingConsent`에 true를 보냅니다. 서버는 예시 녹취록의 지문을 기록합니다.",
+      ...(legacyApproval
+        ? [
+            "최신 진단이 3회차 이상이면 판매사 담당자의 승인이 필요합니다. `getSale`로 승인 상태를 확인합니다.",
+          ]
+        : []),
+      "조건이 빠지면 409와 `code`를 돌려줍니다. 같은 판매 ID가 이미 청약 상태이면 기존 상태를 돌려줍니다.",
+    ].join(" "),
     responses: sale(
       "청약한 판매 건(status: subscribed)",
-      SALE_EXAMPLES.subscribed,
+      saleExamples.subscribed,
     ),
     errors: [
       "SALE_NOT_FOUND",
-      "APPROVAL_REQUIRED",
+      ...(legacyApproval ? ["APPROVAL_REQUIRED" as const] : []),
       "DIAGNOSIS_REQUIRED",
       "HIGHER_RISK_CONFIRMATION_REQUIRED",
       "RECORDING_CONSENT_REQUIRED",
@@ -406,7 +442,7 @@ export const OPERATIONS: Record<string, Operation> = {
       "고객이 최종 의사를 확인하면 FINVERIC이 샌드박스의 고객 역할 키로 가입 확정을 기록합니다. 녹취·숙려 대상은 `coolingEndsAt`이 지나야 합니다. 그전에는 원장이 `TooEarly`로 거절합니다. 지난 직후에 부르면 블록 시각이 숙려 종료를 지날 때까지(최대 30초) 기다렸다가 보냅니다. 같은 판매 ID가 이미 확정 상태이면 기존 상태를 돌려줍니다.",
     responses: sale(
       "확정한 판매 건(status: confirmed)",
-      SALE_EXAMPLES.confirmed,
+      saleExamples.confirmed,
     ),
     errors: [
       "SALE_NOT_FOUND",
@@ -422,7 +458,7 @@ export const OPERATIONS: Record<string, Operation> = {
       "고객이 최종 확인 전에 철회를 요청하면 FINVERIC이 샌드박스의 고객 역할 키로 철회를 기록합니다.",
     responses: sale(
       "철회한 판매 건(status: withdrawn)",
-      SALE_EXAMPLES.withdrawn,
+      saleExamples.withdrawn,
     ),
     errors: [
       "SALE_NOT_FOUND",
@@ -434,11 +470,14 @@ export const OPERATIONS: Record<string, Operation> = {
     operationId: "abandonSale",
     tag: "판매 채널 연동",
     summary: "청약 전 신청 취소",
-    description:
-      "발급한 판매 ID를 청약 전에 취소합니다. 진행 중인 관리자 승인 요청도 취소됩니다. 취소는 처리 기록에 남고, 완료한 진단 회차는 원장에 남습니다.",
+    description: [
+      "발급한 판매 ID를 청약 전에 취소합니다.",
+      ...(legacyApproval ? ["진행 중인 관리자 승인 요청도 취소됩니다."] : []),
+      "취소는 처리 기록에 남고, 완료한 진단 회차는 원장에 남습니다.",
+    ].join(" "),
     responses: sale(
       "중단한 판매 건(status: abandoned)",
-      SALE_EXAMPLES.abandoned,
+      saleExamples.abandoned,
     ),
     errors: [
       "SALE_NOT_FOUND",
@@ -528,40 +567,56 @@ export const OPERATIONS: Record<string, Operation> = {
     operationId: "listSales",
     tag: "판매사 콘솔",
     summary: "판매 건과 업무 목록 조회",
-    description:
-      "판매·검토에는 scope=work를 사용합니다. 고객의 관리자 승인 요청, 승인한 건, 제출한 거래의 영수증을 기다리는 건, 원장에 기록된 판매 건을 돌려줍니다. scope를 생략하면 기존 연동에서 발급하거나 취소한 판매 ID도 조회할 수 있습니다.",
+    description: [
+      "판매·검토에는 `scope=work`를 사용합니다.",
+      legacyApproval
+        ? "관리자 승인 요청, 승인한 건, 거래 영수증을 기다리는 건, 원장에 기록된 판매 건을 돌려줍니다."
+        : "거래 영수증을 기다리는 건과 원장에 기록된 판매 건을 돌려줍니다.",
+      "`scope`를 생략하면 발급하거나 취소한 판매 ID도 조회할 수 있습니다.",
+    ].join(" "),
     responses: {
       200: {
         description: "판매 건 목록",
         schema: arrayOf(saleSchema),
-        example: [SALE_EXAMPLES.confirmed],
+        example: [saleExamples.confirmed],
       },
     },
     errors: ["STORED_RECORD_MISMATCH"],
   },
   "POST /api/sales/:id/action/approve": {
     operationId: "approveSale",
-    example: {
-      expectedAttempt: 3,
-      reason: "correction_reviewed",
-      reviewBasis: ["diagnosis_history", "risk_signals"],
-    } satisfies ApproveRequest,
     tag: "판매사 콘솔",
-    summary: "관리자 승인",
-    description:
-      "FINVERIC 내부통제 정책에 따라 누적 3회차부터 청약 전에 승인 서명을 만듭니다. 화면에서 검토한 회차를 expectedAttempt로 보내면 원장의 최신 회차가 달라졌을 때 요청을 거절합니다. 선택형 reason·reviewBasis와 서버 시각은 오프체인에만 보관합니다. 본문을 생략할 수 있습니다. 동일 회차의 재요청은 기록을 덮어쓰지 않습니다. 서명은 청약 거래 입력으로 공개됩니다.",
-    responses: sale(
-      "승인한 판매 건(status: draft, approvedAttempt 포함)",
-      SALE_EXAMPLES.approved,
-    ),
-    errors: [
-      "SALE_NOT_FOUND",
-      "APPROVAL_NOT_NEEDED",
-      "APPROVAL_ATTEMPT_CHANGED",
-      "SALE_ABANDONED",
-      "SALE_ALREADY_SUBSCRIBED",
-      "STORED_RECORD_MISMATCH",
-    ],
+    ...(legacyApproval
+      ? ({
+          summary: "관리자 승인",
+          description:
+            "FINVERIC 내부통제 정책에 따라 누적 3회차부터 청약 전에 승인 서명을 만듭니다. 화면에서 검토한 회차를 expectedAttempt로 보내면 원장의 최신 회차가 달라졌을 때 요청을 거절합니다. 선택형 reason·reviewBasis와 서버 시각은 오프체인에만 보관합니다. 본문을 생략할 수 있습니다. 동일 회차의 재요청은 기록을 덮어쓰지 않습니다. 서명은 청약 거래 입력으로 공개됩니다.",
+          example: {
+            expectedAttempt: 3,
+            reason: "correction_reviewed",
+            reviewBasis: ["diagnosis_history", "risk_signals"],
+          } satisfies ApproveRequest,
+          responses: sale(
+            "승인한 판매 건(status: draft, approvedAttempt 포함)",
+            saleExamples.approved,
+          ),
+          errors: [
+            "SALE_NOT_FOUND",
+            "APPROVAL_NOT_NEEDED",
+            "APPROVAL_ATTEMPT_CHANGED",
+            "SALE_ABANDONED",
+            "SALE_ALREADY_SUBSCRIBED",
+            "STORED_RECORD_MISMATCH",
+          ],
+        } satisfies Omit<Operation, "operationId" | "tag">)
+      : ({
+          deprecated: true,
+          summary: "기존 관리자 승인 경로",
+          description:
+            "관리자 승인은 v5 원장에서 처리합니다. v6 원장의 판매 건에 이 경로를 호출하면 `APPROVAL_NOT_NEEDED`를 돌려줍니다.",
+          responses: {},
+          errors: ["SALE_NOT_FOUND", "APPROVAL_NOT_NEEDED"],
+        } satisfies Omit<Operation, "operationId" | "tag">)),
   },
   "POST /api/sales/:id/action/settle": {
     operationId: "settleSale",
@@ -571,7 +626,7 @@ export const OPERATIONS: Record<string, Operation> = {
       "확정한 건의 결제 완료를 업무 인프라 키로 원장에 기록합니다. 이미 기록했으면 거래를 다시 보내지 않습니다.",
     responses: sale(
       "결제를 기록한 판매 건(status: confirmed, settled: true)",
-      SALE_EXAMPLES.settled,
+      saleExamples.settled,
     ),
     errors: [
       "SALE_NOT_FOUND",
@@ -705,7 +760,10 @@ export const OPERATIONS: Record<string, Operation> = {
       },
     },
   },
-};
+});
+
+export const OPERATIONS = operationsFor(false);
+export const LEGACY_OPERATIONS = operationsFor(true);
 
 /** 경로의 분류. API 키의 범위 검사에 쓴다. 문서에 없는 경로는 undefined다. */
 export function tagOf(method: string, url: string): Tag | undefined {

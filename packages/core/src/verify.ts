@@ -13,6 +13,7 @@ import {
   approvalDigest,
   diagnosisCommitment,
   recordingHash,
+  requiresManagerApproval,
   SALE_STATUSES,
   verifierArgs,
   type Check,
@@ -602,8 +603,12 @@ async function verifySnapshot(
   }
 
   // 6. 적합성·필수 확인
-  let approvalOk = sale.attempt < 3 ? !sale.approved : sale.approved;
-  if (approvalOk && sale.attempt >= 3)
+  const approvalRequired = requiresManagerApproval(
+    dep.ledgerVersion,
+    sale.attempt,
+  );
+  let approvalOk = sale.approved === approvalRequired;
+  if (approvalOk && approvalRequired)
     approvalOk = await safely(async () => {
       const tx = await transaction(sale.subscribed.txHash);
       const decoded = decodeFunctionData({ abi: ledgerAbi, data: tx.input });
@@ -643,9 +648,13 @@ async function verifySnapshot(
     [
       suitable ? "적합" : "부적합 · 추가 위험 확인",
       `설명 확인 ${sale.explanationSeconds}초`,
-      sale.attempt >= 3
-        ? `관리자 승인 ${approvalOk ? "확인" : "불일치"}`
-        : "관리자 승인 대상 아님",
+      ...(dep.ledgerVersion === 5
+        ? [
+            approvalRequired
+              ? `관리자 승인 ${approvalOk ? "확인" : "불일치"}`
+              : "관리자 승인 대상 아님",
+          ]
+        : []),
       protectedSale
         ? `녹취 지문 ${recordingOk ? "일치" : "불일치"}`
         : "녹취 대상 아님",

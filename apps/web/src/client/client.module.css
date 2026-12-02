@@ -25,10 +25,14 @@ td.wrapCell {
 }
 /* 요약 수치 카드는 ui의 .stats와 Stat을 쓴다. 여기서는 열 수만 정한다. */
 .dashboardStats {
+  --stat-columns: 3;
+}
+.dashboardStatsLegacy {
   --stat-columns: 4;
 }
 @media (max-width: 950px) {
-  .dashboardStats {
+  .dashboardStats,
+  .dashboardStatsLegacy {
     --stat-columns: 2;
   }
 }

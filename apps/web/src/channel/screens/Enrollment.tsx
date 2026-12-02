@@ -245,6 +245,7 @@ export function Enrollment({
   };
   const product = sale ? saleProduct(products, sale) : preparation;
   const latest = diagnoses.at(-1);
+  const legacyApproval = deployment?.ledgerVersion === 5;
   const subscribed = sale?.status === "subscribed";
   const now = useNow(subscribed && sale?.coolingEndsAt !== undefined);
   const coolingLeft =
@@ -252,11 +253,12 @@ export function Enrollment({
       ? Math.max(0, sale.coolingEndsAt - now)
       : 0;
   const waitingApproval =
+    legacyApproval &&
     sale?.status === "draft" &&
     flow.phase === "subscribe" &&
     sale.approvalRequired &&
     sale.approvedAttempt !== sale.latestAttempt;
-  // 관리자 승인을 기다리는 동안 판매 건을 다시 읽는다. 승인은 판매사 콘솔(다른 탭)이 API로 기록한다.
+  // v5 원장의 승인 요청은 판매사 콘솔에서 처리한다.
   useEffect(() => {
     if (!waitingApproval || !sale) return;
     const id = sale.id;
@@ -757,7 +759,7 @@ export function Enrollment({
               ["진단 시각", dateTime(latest.at)],
             ]}
           />
-          {latest.attempt >= 3 && (
+          {legacyApproval && latest.attempt >= 3 && (
             <Notice>
               FINVERIC의 내부 확인 기준에 따라 누적 3회차부터 판매사 관리자가
               진단 이력을 검토해요. 청약 단계에서 승인을 기다려요.
@@ -952,7 +954,8 @@ export function Enrollment({
       ),
     };
   } else {
-    const approvalRequired = sale?.approvalRequired ?? latest.attempt >= 3;
+    const approvalRequired =
+      legacyApproval && (sale?.approvalRequired ?? latest.attempt >= 3);
     const approved = !!sale && sale.approvedAttempt === sale.latestAttempt;
     const requested =
       sale?.approvalRequested || sale?.approvedAttempt !== undefined;
@@ -975,7 +978,8 @@ export function Enrollment({
           if (application.id !== sale?.id) saveFlow(application.id, flow);
           if (
             requestApproval ||
-            (application.approvalRequired &&
+            (legacyApproval &&
+              application.approvalRequired &&
               application.approvedAttempt !== application.latestAttempt)
           )
             return;

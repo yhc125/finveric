@@ -64,7 +64,7 @@ ADR이 되는 결정의 예:
 
 - 구조: API 계층([0004](adr/0004-api-layers.md)), 웹 앱 구성([0006](adr/0006-seller-console-and-single-web-app.md))
 - 바꾸는 데 오래 걸리는 기술 선택: Vercel 함수와 Upstash([0002](adr/0002-vercel-functions-and-upstash.md)), Sepolia 원장([0003](adr/0003-sepolia-ledger.md))
-- 원장, 회로, 공개 API의 계약: 등록한 기준으로 판정하는 원장 v5([0005](adr/0005-ledger-v5-registered-rules.md)), API 키의 인증과 범위([0008](adr/0008-api-keys.md))
+- 원장, 회로, 공개 API의 계약: 새 원장과 기존 증빙의 호환([0010](adr/0010-ledger-v6-read-only-v5.md)), API 키의 인증과 범위([0008](adr/0008-api-keys.md))
 - 범위와 경계. 하지 않기로 한 것도 남긴다: 고객은 FINVERIC 화면을 쓰지 않는다, 제조사는 client가 아니다([0006](adr/0006-seller-console-and-single-web-app.md))
 - 일부러 일반적인 방법을 따르지 않은 것: 응답 스키마를 문서에만 쓴다([0007](adr/0007-openapi-and-channel-sample-app.md))
 - 코드에 보이지 않는 제약: 법규, 외부 계약, 실행 시간 한도

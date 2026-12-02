@@ -20,6 +20,10 @@ import {
 } from "../../shared/components.tsx";
 import type { useDeploymentConfig } from "../../shared/deployment.ts";
 import { dateTime, networkName } from "../../shared/format.ts";
+import {
+  locateSaleLedger,
+  UnknownReceiptLedger,
+} from "../../shared/sale-verification.ts";
 import { VERIFICATION_TONES } from "../../shared/sales.ts";
 import ui from "../../shared/ui.module.css";
 import s from "./customer.module.css";
@@ -68,13 +72,19 @@ export function CustomerVerify({
   const [id, setId] = useState(initialId);
   const [receipt, setReceipt] = useState<EvidenceReceipt>();
   const [original, setOriginal] = useState<OriginalBundle>();
-  const [result, setResult] = useState<SaleVerification>();
+  const [checked, setResult] = useState<{
+    deployment: Deployment;
+    verification: SaleVerification;
+  }>();
+  const result = checked?.verification;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Failure>();
-  const source = useRef<{
-    deployment: Deployment;
-    read: ReturnType<typeof createLedgerVerificationReader>;
-  }>(undefined);
+  const readers = useRef(
+    new WeakMap<
+      Deployment,
+      ReturnType<typeof createLedgerVerificationReader>
+    >(),
+  );
   const errorIds: Record<Field, string> = {
     id: useId(),
     receipt: useId(),
@@ -161,14 +171,35 @@ export function CustomerVerify({
           field: "id",
           message: "증명서에 적힌 번호를 숫자로 입력해 주세요.",
         });
-      if (source.current?.deployment !== deployment)
-        source.current = {
-          deployment,
-          read: createLedgerVerificationReader(deployment),
-        };
-      const { verifySale } = await source.current.read();
-      setResult(await verifySale(saleId, receipt, original));
+      const located = await locateSaleLedger(
+        deployment,
+        saleId,
+        (selected) => {
+          let reader = readers.current.get(selected);
+          if (!reader) {
+            reader = createLedgerVerificationReader(selected);
+            readers.current.set(selected, reader);
+          }
+          return reader();
+        },
+        { receipt },
+      );
+      setResult({
+        deployment: located.deployment,
+        verification:
+          receipt || original
+            ? await located.ledger.verifySale(saleId, receipt, original)
+            : located.ledgerOnly,
+      });
     } catch (e) {
+      if (e instanceof UnknownReceiptLedger) {
+        fail({
+          field: "receipt",
+          message:
+            "이 증명서의 원장을 확인할 수 없어요. 받은 증명서를 다시 골라 주세요.",
+        });
+        return;
+      }
       fail(
         needsConfiguration?.(e)
           ? {
@@ -292,7 +323,7 @@ export function CustomerVerify({
                   : "확인하기"}
         </Button>
       </form>
-      {result && outcome && (
+      {checked && result && outcome && (
         <section
           className={`${s.card} ${result.outcome === "match" ? s.match : result.outcome === "mismatch" ? s.mismatch : ""}`}
         >
@@ -334,9 +365,9 @@ export function CustomerVerify({
               <Facts
                 rows={[
                   ["증명서 번호", <code>{result.saleId}</code>],
-                  ["네트워크", networkName(deployment)],
-                  ["원장 버전", `v${deployment?.ledgerVersion ?? "—"}`],
-                  ["컨트랙트", <code>{deployment?.ledger}</code>],
+                  ["네트워크", networkName(checked.deployment)],
+                  ["원장 버전", `v${checked.deployment.ledgerVersion}`],
+                  ["컨트랙트", <code>{checked.deployment.ledger}</code>],
                   ["확인 시각", dateTime(result.verifiedAt)],
                 ]}
               />

@@ -8,6 +8,7 @@ import {
   channelSale,
   channelSaleSchema,
   errorResponseSchema,
+  openSaleBodySchema,
   saleSchema,
   type SaleDto,
 } from "@finveric/core/api";
@@ -28,6 +29,7 @@ import {
 import {
   API_KEY_ID_EXAMPLE,
   CHANNEL_TAG,
+  LEGACY_OPERATIONS,
   OPERATIONS,
   PARAMETER_EXAMPLES,
   TAGS,
@@ -41,8 +43,12 @@ declare module "fastify" {
 }
 
 /** Fastify 경로(`/api/sales/:id`)의 문서 설명. 없으면 문서를 만들지 않는다. */
-export function operationFor(method: string, url: string): Operation {
-  const operation = OPERATIONS[`${method} ${url}`];
+function operationFor(
+  operations: Record<string, Operation>,
+  method: string,
+  url: string,
+): Operation {
+  const operation = operations[`${method} ${url}`];
   if (!operation)
     throw new Error(
       `API 문서에 없는 경로입니다: ${method} ${url}. apps/api/src/docs/operations.ts에 추가하세요.`,
@@ -200,13 +206,32 @@ const json = (schema: unknown, example?: unknown) => ({
 });
 
 const INTEGRATION_URL = "https://finveric.vercel.app";
+const channelSaleCurrentSchema = (() => {
+  const { approvalRequested, approvedAttempt, ...properties } =
+    channelSaleSchema.properties;
+  return {
+    ...channelSaleSchema,
+    description: "판매 채널에서 조회하는 판매 건입니다.",
+    properties: {
+      ...properties,
+      approvalRequired: {
+        type: "boolean",
+        const: false,
+        description: "기존 연동 호환 필드입니다. 값은 항상 false입니다.",
+      },
+    },
+  };
+})();
 
 /** 경로를 등록하기 전에 `app.register(swagger, openApiOptions(...))`로 쓴다. */
 export function openApiOptions(
   publicPaths: ReadonlySet<string>,
   audience: "integration" | "internal",
+  ledgerVersion: number,
 ): FastifyDynamicSwaggerOptions {
   const integration = audience === "integration";
+  const legacyApproval = ledgerVersion === 5;
+  const operations = legacyApproval ? LEGACY_OPERATIONS : OPERATIONS;
   const open = [...publicPaths].map((path) => `\`GET ${path}\``).join(", ");
   return {
     decorator: integration ? "swagger" : "internalSwagger",
@@ -226,7 +251,9 @@ export function openApiOptions(
               [
                 "1. **진단 기준과 상품 확인** `listRules`와 `listProducts`에서 적용할 기준과 상품 설명서 버전을 확인합니다.",
                 "2. **투자성향 진단 기록** 고객이 답변을 제출하면 `diagnoseCustomer`로 기록합니다. `getCustomer`로 기록한 회차를 확인합니다.",
-                "3. **판매 ID 발급** 고객이 청약하거나 승인을 요청하면 `openSale`로 판매 ID를 받습니다. 관리자 승인은 판매사 담당자가 콘솔에서 처리합니다. 승인 상태는 `getSale`로 확인합니다.",
+                legacyApproval
+                  ? "3. **판매 ID 발급** 고객이 청약하거나 승인을 요청하면 `openSale`로 판매 ID를 받습니다. 관리자 승인은 판매사 담당자가 콘솔에서 처리합니다. 승인 상태는 `getSale`로 확인합니다."
+                  : "3. **판매 ID 발급** 고객이 청약을 제출하면 `openSale`로 판매 ID를 받습니다.",
                 "4. **청약과 최종 확인** 같은 판매 ID로 `subscribeSale`을 호출합니다. 숙려 대상이면 `getSale`의 `coolingEndsAt` 이후 고객의 최종 의사를 확인하고 `confirmSale`을 호출합니다.",
                 "5. **고객 증명서 내려받기** `exportSale`에서 고객 증명서를 내려받습니다.",
               ].join("\n"),
@@ -238,7 +265,11 @@ export function openApiOptions(
               "판매 ID와 원장의 uint256 값은 10진수 문자열입니다. 해시와 주소는 `0x`로 시작하는 16진수입니다.",
             ].join("\n\n")
           : [
-              "FINVERIC은 증권사(판매사) 앱 아래에서 금융상품 판매 기록을 남기고 검증하는 B2B API입니다. 증권사 앱은 고객의 투자성향 진단, 가입 신청, 청약, 최종 확인, 증빙 내려받기를 이 API로 처리합니다. 판매사 직원은 콘솔에서 진단 기준과 상품을 등록하고 관리자 승인을 합니다. 결제 기록은 API(`settle`)로만 합니다. 진단 결과와 판매 상태는 원장(EVM 스마트 컨트랙트)에 기록합니다. 감독기관은 판매사 서버 없이 원장만으로 기록을 대조합니다.",
+              "판매 채널은 FINVERIC API로 고객의 투자성향 진단, 청약, 최종 확인을 기록하고 고객 증명서를 내려받습니다.",
+              legacyApproval
+                ? "판매사 직원은 콘솔에서 진단 기준과 상품을 등록하고 관리자 승인을 처리합니다."
+                : "판매사 직원은 콘솔에서 진단 기준과 상품을 관리하고 판매 기록을 확인합니다.",
+              "결제 완료를 기록하려면 `settleSale`을 호출합니다. 감독기관은 원장에 기록한 진단과 판매 내역을 대조합니다.",
               "### 기본 주소",
               "모든 경로는 `/api`로 시작합니다. 서버 주소는 `/`입니다. 이 문서를 받은 서버(로컬, Docker, Vercel)에 그대로 요청합니다.",
               "### 접근 코드",
@@ -302,16 +333,28 @@ export function openApiOptions(
       const method = Array.isArray(route.method)
         ? route.method[0]
         : route.method;
-      const operation = operationFor(String(method), url);
+      const operation = operationFor(operations, String(method), url);
       if (integration && operation.tag !== CHANNEL_TAG)
         return { schema: { ...schema, hide: true }, url };
       return {
         schema: {
           ...schema,
+          ...(!legacyApproval && operation.operationId === "openSale"
+            ? {
+                body: {
+                  ...openSaleBodySchema,
+                  properties: {
+                    ...openSaleBodySchema.properties,
+                    intent: { type: "string", enum: ["subscribe"] },
+                  },
+                },
+              }
+            : {}),
           operationId: operation.operationId,
           tags: [operation.tag],
           summary: operation.summary,
           description: operation.description,
+          ...(operation.deprecated ? { deprecated: true } : {}),
         },
         url,
       };
@@ -320,7 +363,7 @@ export function openApiOptions(
       if (!("openapiObject" in document))
         throw new Error("OpenAPI 문서만 만듭니다.");
       const spec = document.openapiObject as unknown as Spec;
-      finish(spec, publicPaths, integration);
+      finish(spec, publicPaths, integration, operations, legacyApproval);
       return document.openapiObject;
     },
   };
@@ -331,11 +374,13 @@ function finish(
   spec: Spec,
   publicPaths: ReadonlySet<string>,
   integration: boolean,
+  operations: Record<string, Operation>,
+  legacyApproval: boolean,
 ) {
   const components = new Components();
   const usedCodes = new Set<ErrorCode>(["ROUTE_NOT_FOUND", "API_START_FAILED"]);
   const byId = new Map(
-    Object.values(OPERATIONS).map((op) => [op.operationId, op]),
+    Object.values(operations).map((op) => [op.operationId, op]),
   );
 
   for (const [path, item] of Object.entries(spec.paths)) {
@@ -348,7 +393,11 @@ function finish(
       const responses: Record<string, unknown> = {};
       for (const [status, response] of Object.entries(operation.responses)) {
         const channelView = integration && response.schema === saleSchema;
-        const schema = channelView ? channelSaleSchema : response.schema;
+        const schema = channelView
+          ? legacyApproval
+            ? channelSaleSchema
+            : channelSaleCurrentSchema
+          : response.schema;
         const example =
           channelView && response.example
             ? channelSale(response.example as SaleDto)

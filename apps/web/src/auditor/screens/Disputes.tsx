@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   computeSignals,
+  requiresManagerApproval,
   SIGNAL_LABELS,
   type Deployment,
   type Signal,
@@ -23,7 +24,9 @@ import {
 } from "@finveric/core/ledger";
 import {
   CHECK_NAMES,
+  createLedgerVerificationReader,
   isValidSaleId,
+  needsLedgerConfiguration,
   OUTCOME_LABELS,
   type SaleVerification,
   type VerifyOutcome,
@@ -43,6 +46,11 @@ import {
   TableScroll,
 } from "../../shared/components.tsx";
 import { dateTime } from "../../shared/format.ts";
+import {
+  ArchiveConfigurationError,
+  locateSaleLedger,
+  UnknownReceiptLedger,
+} from "../../shared/sale-verification.ts";
 import { STATUS_TONES, VERIFICATION_TONES } from "../../shared/sales.ts";
 import ui from "../../shared/ui.module.css";
 import local from "../auditor.module.css";
@@ -64,7 +72,7 @@ import {
   STATUS_LABELS,
   won,
 } from "../format.ts";
-import type { Ledger } from "../useLedger.ts";
+import type { Ledger, LedgerReloadResult } from "../useLedger.ts";
 
 const s = { ...ui, ...local };
 
@@ -125,6 +133,7 @@ export function Disputes({
 
 type Source = "ledger" | "seller" | "file";
 type Result = {
+  activeDeployment: Deployment;
   deployment: Deployment;
   primary: SaleVerification;
   ledgerOnly: SaleVerification;
@@ -134,6 +143,15 @@ type Result = {
   hasOriginal: boolean;
   sellerError?: string;
 };
+
+class ActiveLedgerReadError extends Error {
+  readonly failure: Exclude<LedgerReloadResult, { ok: true }>;
+
+  constructor(failure: Exclude<LedgerReloadResult, { ok: true }>) {
+    super(failure.message);
+    this.failure = failure;
+  }
+}
 
 function SaleLookup({
   deployment,
@@ -163,8 +181,15 @@ function SaleLookup({
   const idErrorId = useId();
   const [tokenRequired, setTokenRequired] = useState(false);
   const autoRun = useRef(false);
+  const archiveReader = useRef<{
+    deployment: Deployment;
+    read: ReturnType<typeof createLedgerVerificationReader>;
+  }>(undefined);
   const saleId = id.trim();
-  const result = checked?.deployment === deployment ? checked : undefined;
+  const result = checked?.activeDeployment === deployment ? checked : undefined;
+  const canReadReceipt = source === "file" && !!receipt;
+  const blocked = !deployment || (ledger.needsConfiguration && !canReadReceipt);
+  const notice = error || (!result && !canReadReceipt ? ledger.error : "");
   const sales = [...(ledger.snapshot?.sales ?? [])].reverse();
 
   const load = async (file: File | undefined, kind: "receipt" | "original") => {
@@ -206,7 +231,7 @@ function SaleLookup({
   };
 
   const verify = async () => {
-    if (loading || !deployment || ledger.needsConfiguration) return;
+    if (loading || !deployment || blocked) return;
     // 누를 수 없게 막지 않고, 누르면 빠진 것을 입력 칸 아래에 알려 준다.
     const invalid = !saleId
       ? "판매 ID를 입력하세요."
@@ -223,16 +248,33 @@ function SaleLookup({
     setError("");
     setRetry(false);
     try {
-      const read = await ledger.reload();
-      if (!read.ok) {
-        setRetry(!read.needsConfiguration);
-        return;
-      }
-      const { snapshot } = read;
       let evidence = source === "file" ? receipt : undefined;
       let witness = source === "file" ? original : undefined;
       let sellerError: string | undefined;
-      if (source === "seller") {
+      const located = await locateSaleLedger(
+        deployment,
+        saleId,
+        async (selected) => {
+          if (selected === deployment) {
+            const read = await ledger.reload();
+            if (!read.ok) throw new ActiveLedgerReadError(read);
+            return read;
+          }
+          if (archiveReader.current?.deployment !== selected)
+            archiveReader.current = {
+              deployment: selected,
+              read: createLedgerVerificationReader(selected),
+            };
+          return archiveReader.current.read();
+        },
+        { receipt: evidence, voice: "hapnida" },
+      );
+      const { ledgerOnly } = located;
+      if (source === "seller" && located.deployment !== deployment) {
+        setTokenRequired(false);
+        sellerError =
+          "이전 원장에 기록된 판매 건입니다. 내려받은 증명서나 원본 파일을 선택해 대조할 수 있습니다.";
+      } else if (source === "seller" && ledgerOnly.outcome !== "missing") {
         const originalNotice =
           "원본 답변까지 대조하려면 증권사 앱에서 받은 원본 파일을 선택하세요.";
         try {
@@ -267,31 +309,53 @@ function SaleLookup({
             : "판매사 제출 자료를 불러오지 못해 원장 기록만 대조했습니다. 파일이 있으면 직접 선택해 대조할 수 있습니다.";
         }
       }
-      const ledgerOnly = await read.verifySale(
-        saleId,
-        undefined,
-        undefined,
-        "hapnida",
-      );
+      if (ledgerOnly.outcome === "missing") setTokenRequired(false);
       const primary =
         evidence || witness
-          ? await read.verifySale(saleId, evidence, witness, "hapnida")
+          ? await located.ledger.verifySale(
+              saleId,
+              evidence,
+              witness,
+              "hapnida",
+            )
           : ledgerOnly;
       setResult({
-        deployment,
+        activeDeployment: deployment,
+        deployment: located.deployment,
         primary,
         ledgerOnly,
-        snapshot,
+        snapshot: located.ledger.snapshot,
         source,
         hasReceipt: !!evidence,
         hasOriginal: !!witness,
         sellerError,
       });
     } catch (e) {
-      setRetry(true);
+      if (e instanceof ActiveLedgerReadError) {
+        setRetry(!e.failure.needsConfiguration);
+        setError(ledgerNotice(e.failure.message, e.failure.code));
+        return;
+      }
+      if (e instanceof UnknownReceiptLedger) {
+        setError(
+          "이 증명서의 원장을 확인할 수 없습니다. 내려받은 증명서를 다시 선택하세요.",
+        );
+        return;
+      }
+      if (e instanceof ArchiveConfigurationError) {
+        setRetry(true);
+        setError(
+          "이전 원장의 검증 설정을 불러오지 못했습니다. 다시 대조하세요.",
+        );
+        return;
+      }
+      const needsConfiguration = needsLedgerConfiguration(e);
+      setRetry(!needsConfiguration);
       setError(
         ledgerNotice(
-          "원장 기록을 대조하지 못했습니다. 다시 대조하세요.",
+          needsConfiguration
+            ? "대조에 쓸 원장의 검증 설정을 확인하세요."
+            : "원장 기록을 대조하지 못했습니다. 다시 대조하세요.",
           ledgerReadCode(e),
         ),
       );
@@ -460,11 +524,7 @@ function SaleLookup({
           {source === "seller" && tokenRequired && (
             <AccessCodeForm connect={() => void verify()} busy={loading} />
           )}
-          <Button
-            type="submit"
-            busy={loading}
-            blocked={!deployment || ledger.needsConfiguration}
-          >
+          <Button type="submit" busy={loading} blocked={blocked}>
             {loading ? (
               "원장과 대조하는 중"
             ) : (
@@ -500,14 +560,12 @@ function SaleLookup({
                 : ""}
           </p>
           <div role="alert">
-            {(error || ledger.error) && (
-              <Notice tone="danger">{error || ledger.error}</Notice>
-            )}
+            {notice && <Notice tone="danger">{notice}</Notice>}
           </div>
           {result ? (
             <SaleSummary result={result} files={files} />
           ) : (
-            !(error || ledger.error) && (
+            !notice && (
               <>
                 <h2>대조 결과</h2>
                 <p className={s.intro}>
@@ -521,7 +579,7 @@ function SaleLookup({
         </section>
       </div>
       {/* 판매 건 기록과 진단 회차 표는 화면 너비의 줄에 둔다. 조회 영역 옆에 길게 쌓이지 않는다. */}
-      {result && <SaleDetails result={result} deployment={deployment} />}
+      {result && <SaleDetails result={result} />}
     </>
   );
 }
@@ -669,14 +727,9 @@ function SaleSummary({
  * 대조 결과의 기록: 판매 건 기록, 위험 신호, 대조에 쓴 원장, 진단 회차.
  * 두 열 패널과 화면 너비의 표 패널로 둔다.
  */
-function SaleDetails({
-  result,
-  deployment,
-}: {
-  result: Result;
-  deployment?: Deployment;
-}) {
-  const { primary, snapshot } = result;
+function SaleDetails({ result }: { result: Result }) {
+  const { primary, snapshot, deployment } = result;
+  const archived = deployment !== result.activeDeployment;
   const sale = primary.sale;
   const signals = sale ? saleSignals(computeSignals(snapshot), sale) : [];
   const ledgerPanel = (
@@ -690,9 +743,10 @@ function SaleDetails({
               ? "Sepolia (11155111)"
               : "Anvil (31337)",
           ],
-          ["RPC", <code>{deployment?.rpcUrl}</code>],
-          ["원장 컨트랙트", <code>{deployment?.ledger}</code>],
-          ["Verifier", <code>{deployment?.verifier}</code>],
+          ["원장 버전", `v${deployment.ledgerVersion}`],
+          ["RPC", <code>{deployment.rpcUrl}</code>],
+          ["원장 컨트랙트", <code>{deployment.ledger}</code>],
+          ["Verifier", <code>{deployment.verifier}</code>],
           ["대조 시각", dateTime(primary.verifiedAt)],
         ]}
       />
@@ -737,6 +791,23 @@ function SaleDetails({
     </section>
   );
   if (!sale) return <div className={s.section}>{ledgerPanel}</div>;
+  const product = `${productName(snapshot, sale.productId, sale.productVersion)} v${sale.productVersion}`;
+  const customer = (
+    <code title={sale.customerRef}>{short(sale.customerRef, 10, 8)}</code>
+  );
+  const approvalRows: [string, string][] =
+    deployment.ledgerVersion === 5
+      ? [
+          [
+            "관리자 승인",
+            requiresManagerApproval(deployment.ledgerVersion, sale.attempt)
+              ? sale.approved
+                ? "승인 기록 있음"
+                : "승인 기록 없음"
+              : "대상 아님(3회차 미만)",
+          ],
+        ]
+      : [];
   return (
     <>
       <div className={`${s.columns} ${s.section}`}>
@@ -746,18 +817,21 @@ function SaleDetails({
             rows={[
               [
                 "상품",
-                <Link to={`/products?product=${sale.productId}`}>
-                  {productName(snapshot, sale.productId, sale.productVersion)} v
-                  {sale.productVersion}
-                </Link>,
+                archived ? (
+                  product
+                ) : (
+                  <Link to={`/products?product=${sale.productId}`}>
+                    {product}
+                  </Link>
+                ),
               ],
               [
                 "고객 가명 ID",
-                <Link to={customerPath(sale.customerRef)}>
-                  <code title={sale.customerRef}>
-                    {short(sale.customerRef, 10, 8)}
-                  </code>
-                </Link>,
+                archived ? (
+                  customer
+                ) : (
+                  <Link to={customerPath(sale.customerRef)}>{customer}</Link>
+                ),
               ],
               ["청약 회차", `${sale.attempt}회차`],
               [
@@ -769,14 +843,7 @@ function SaleDetails({
                 ),
               ],
               ["녹취·숙려 대상", sale.protectedSale ? "대상" : "대상 아님"],
-              [
-                "관리자 승인",
-                sale.attempt >= 3
-                  ? sale.approved
-                    ? "승인 기록 있음"
-                    : "승인 기록 없음"
-                  : "대상 아님(3회차 미만)",
-              ],
+              ...approvalRows,
               ["설명 확인 시간", `${sale.explanationSeconds}초`],
               ["청약 금액", won(sale.amount)],
               [
