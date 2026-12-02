@@ -8,6 +8,12 @@
 
 https://github.com/user-attachments/assets/a6cc1ec8-235a-4fef-b15e-80e3a4ff0db7
 
+### Sepolia 연속 시연
+
+배포된 앱에서 ELS 진단, 관리자 승인, 가입 확정을 진행한다. 감독기관은 같은 판매 건의 원장 기록과 영지식증명을 대조한다. 영상은 2분 51초다. 거래 응답 대기는 배속으로 보여 준다.
+
+https://github.com/user-attachments/assets/f402f532-cab2-4a47-8172-97db86d701c3
+
 ## 📌 목차
 
 1. [서비스 소개](#-서비스-소개)
