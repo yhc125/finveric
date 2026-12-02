@@ -4,15 +4,17 @@
 
 ## 🎬 시연 영상
 
-판매사 콘솔의 진단 기준·상품 설명서 관리와 증권사 앱의 진단·가입·증명서 발급을 보여 준다. 감독기관 화면에서는 영지식증명과 원장 기록을 대조하고 보고서를 내려받는다. 영상은 2분 54초다.
+### 기능 소개
 
-https://github.com/user-attachments/assets/a6cc1ec8-235a-4fef-b15e-80e3a4ff0db7
+판매사 콘솔의 기준·상품 관리, 증권사 앱의 가입, 감독기관의 원장 대조와 보고서 생성을 보여 준다. 영상은 1분 52초다.
 
-### Sepolia 연속 시연 · 원장 v5
+https://github.com/user-attachments/assets/7cec4f7c-c788-4c34-b297-0bb8af96d0d1
 
-배포된 앱에서 ELS 진단, 관리자 승인, 가입 확정을 진행한다. 감독기관은 같은 판매 건의 원장 기록과 영지식증명을 대조한다. 영상은 2분 51초다. 거래 응답 대기는 배속으로 보여 준다.
+### Sepolia 연속 시연
 
-https://github.com/user-attachments/assets/f402f532-cab2-4a47-8172-97db86d701c3
+배포된 앱에서 같은 가상 고객의 진단 3회, ELS 청약, 가입 확정과 증명서 확인을 이어서 보여 준다. 감독기관은 같은 판매 건의 원장 기록과 영지식증명을 대조한다. 영상은 2분 24초다. 거래 응답 대기는 배속으로 보여 준다.
+
+https://github.com/user-attachments/assets/b1fd90fc-af49-48c0-92bf-1643f9229fa9
 
 ## 📌 목차
 
