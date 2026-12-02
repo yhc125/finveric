@@ -70,14 +70,14 @@ https://github.com/user-attachments/assets/f402f532-cab2-4a47-8172-97db86d701c3
 | 진입 화면 | 진단 기준 (client) |
 | --- | --- |
 | [![진입 화면 열기](docs/assets/screens/entry.png)](https://finveric.vercel.app/) | [![진단 기준 열기](docs/assets/screens/client-rules.png)](https://finveric.vercel.app/client/rules) |
-| **판매·검토 (client)** | **API 문서 직접 실행** |
+| **판매·검토 (client)** | **API 문서** |
 | [![판매·검토 열기](docs/assets/screens/client-review.png)](https://finveric.vercel.app/client/review) | [![API 문서 열기](docs/assets/screens/api-docs.png)](https://finveric.vercel.app/api/docs) |
 | **적합성 확인 (증권사 앱 예시)** | **기록 확인 (증권사 앱 예시)** |
 | [![상품 목록에서 가입 흐름 시작하기](docs/assets/screens/channel-enroll.png)](https://finveric.vercel.app/channel/) | [![기록 확인 열기](docs/assets/screens/channel-verify.png)](https://finveric.vercel.app/channel/verify) |
 | **대시보드 (auditor)** | **분쟁 조회 (auditor)** |
 | [![감독기관 대시보드 열기](docs/assets/screens/auditor-dashboard.png)](https://finveric.vercel.app/auditor/) | [![분쟁 조회 열기](docs/assets/screens/auditor-dispute.png)](https://finveric.vercel.app/auditor/disputes) |
 
-증권사 앱 예시는 판매사 앱이 FINVERIC API로 만들 고객 화면의 예시다. 고객은 FINVERIC 화면을 직접 쓰지 않는다. 판매사 콘솔 사이드바 하단의 **증권사 앱 예시**와 **API 문서**는 새 탭으로 열린다. API 문서는 넓은 화면에서 목차, 설명, 요청 패널을 나란히 보여 준다. 요청 패널에서 코드 예시를 읽거나 실제 응답을 확인할 수 있다. client와 auditor는 서로 링크하지 않는다. 사이드 메뉴의 `FINVERIC`과 **처음 화면**이 진입 화면으로 간다. 캡처는 로컬 Anvil 원장에 예시 데이터(진단 3회, 확정한 ELS·ELB 가입)를 채운 뒤 1440×900으로 찍었다.
+증권사 앱 예시는 판매사 앱이 FINVERIC API로 만들 고객 화면의 예시다. 고객은 FINVERIC 화면을 직접 쓰지 않는다. 판매사 콘솔 사이드바 하단의 **증권사 앱 예시**와 **API 문서**는 새 탭으로 열린다. API 문서는 넓은 화면에서 목차, 설명, 요청 패널을 나란히 보여 준다. 요청 패널에서 코드 예시를 읽거나 실제 응답을 확인할 수 있다. client와 auditor는 서로 링크하지 않는다. 사이드 메뉴의 `FINVERIC`과 **처음 화면**이 진입 화면으로 간다. 화면에는 Anvil과 Sepolia 테스트 원장의 가상 상품과 거래를 사용했다.
 
 ### Figma 화면 설계
 
