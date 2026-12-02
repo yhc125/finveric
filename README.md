@@ -12,9 +12,9 @@ https://github.com/user-attachments/assets/7cec4f7c-c788-4c34-b297-0bb8af96d0d1
 
 ### Sepolia 연속 시연
 
-새 가상 고객이 모바일 증권사 앱에서 첫 투자성향 진단을 받고 ELB에 가입한다. 고객이 증명서 번호를 복사하고, 판매사와 감독기관이 같은 판매 건을 확인한다. 영상은 1분 30초다. 거래 응답 대기 구간은 배속으로 보여 준다. [세 탭으로 현장 시연하기](docs/runbook.md#현장-시연)
+새 가상 고객이 모바일 증권사 앱에서 첫 투자성향 진단을 받고 ELB에 가입한다. 고객이 증명서 번호를 복사하고, 판매사는 같은 판매 건을 연다. 감독기관은 원장 기록과 영지식증명을 대조한다. 영상은 1분 30초다. 거래 응답 대기 구간은 배속으로 보여 준다. [세 탭으로 현장 시연하기](docs/runbook.md#현장-시연)
 
-https://github.com/user-attachments/assets/53369830-9455-4fd4-ab9e-8b4f05c3c566
+https://github.com/user-attachments/assets/c51215df-070e-4daa-903d-69c6a7aa9c82
 
 ## 📌 목차
 
