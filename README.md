@@ -12,9 +12,9 @@ https://github.com/user-attachments/assets/7cec4f7c-c788-4c34-b297-0bb8af96d0d1
 
 ### Sepolia 연속 시연
 
-배포된 앱에서 같은 가상 고객의 진단 3회, ELS 청약, 가입 확정과 증명서 확인을 이어서 보여 준다. 감독기관은 같은 판매 건의 원장 기록과 영지식증명을 대조한다. 영상은 2분 24초다. 거래 응답 대기는 배속으로 보여 준다.
+새 가상 고객이 모바일 증권사 앱에서 첫 투자성향 진단을 받고 ELB에 가입한다. 고객이 증명서 번호를 복사하고, 판매사는 같은 판매 건을 연다. 감독기관은 원장 기록과 영지식증명을 대조한다. 영상은 1분 30초다. 거래 응답 대기 구간은 배속으로 보여 준다. [세 탭으로 현장 시연하기](docs/runbook.md#현장-시연)
 
-https://github.com/user-attachments/assets/b1fd90fc-af49-48c0-92bf-1643f9229fa9
+https://github.com/user-attachments/assets/c51215df-070e-4daa-903d-69c6a7aa9c82
 
 ## 📌 목차
 
