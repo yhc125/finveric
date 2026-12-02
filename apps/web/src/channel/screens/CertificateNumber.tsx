@@ -18,9 +18,15 @@ export function CertificateNumber({ id }: { id: string }) {
   return (
     <div className={s.certificateNumber}>
       <code>{id}</code>
-      <Button type="button" variant="outline" onClick={() => void copy()}>
-        <Copy size={16} aria-hidden="true" />
-        증명서 번호 복사
+      <Button
+        type="button"
+        variant="outline"
+        className={s.certificateCopyButton}
+        aria-label="증명서 번호 복사"
+        title="증명서 번호 복사"
+        onClick={() => void copy()}
+      >
+        <Copy size={18} aria-hidden="true" />
       </Button>
       <span className={s.certificateCopyStatus} role="status">
         {feedback}
