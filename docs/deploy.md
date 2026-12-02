@@ -24,6 +24,8 @@ Sepolia 체인 ID는 11155111이다. [현재 배포 설정](../deploy/sepolia/de
 | FundLedger v6 | [`0x3ca2b305aa13c2fa018915bc4b6b4fd0697ba4b2`](https://sepolia.etherscan.io/address/0x3ca2b305aa13c2fa018915bc4b6b4fd0697ba4b2#code) | [원장 소스](../contracts/src/FundLedger.sol) · [배포 거래](https://sepolia.etherscan.io/tx/0x38f479d6ed04ddc43e51bbb3176294fa3ce273031a1f3878aa383bace5cec378) |
 | Groth16Verifier | [`0x18dd12f1d5ce7de67b5290c0bde735cb5d6c593f`](https://sepolia.etherscan.io/address/0x18dd12f1d5ce7de67b5290c0bde735cb5d6c593f#code) | [증명 키](../deploy/sepolia/suitability.zkey) · [배포 거래](https://sepolia.etherscan.io/tx/0xc7a6f328b85296e6a5a86213192de82af429596ea8adfc0f6dbd529989a9e751) |
 
+[v6 배포 후 검증](qa/2026-12-02.md#원장-v6-배포-후-확인)에서 실제 가입 거래와 대조 결과를 확인할 수 있다.
+
 ### 이전 v5 계약
 
 아래 주소는 v5 시연 기록이 남은 계약이다. v5 원장 소스와 배포 거래는 같은 버전의 코드로 대조한다.
@@ -59,7 +61,7 @@ npm run contracts:build
 npm run sepolia:prepare
 ```
 
-`sepolia:prepare`는 `.env.sepolia`의 기존 역할 키를 유지하고 빠진 키만 더한다. 출력된 배포 주소에 테스트 ETH 약 0.03 Sepolia ETH를 충전한다. 배포 스크립트는 배포자 잔액이 0.025 ETH 이상인지 확인한다. 배포 뒤 판매사에 0.006 ETH를 보낸다. 관리자 승인, 고객, 인프라에는 0.003 ETH씩 보낸다.
+`sepolia:prepare`는 `.env.sepolia`의 기존 역할 키를 유지하고 빠진 키만 더한다. 기본 배포를 하려면 배포자 주소에 약 0.03 Sepolia ETH를 충전한다. 스크립트가 잔액 0.025 ETH 이상을 확인한다. 배포 뒤 판매사에 0.006 ETH, v5 승인용·고객·인프라 주소에 각각 0.003 ETH를 보낸다.
 
 v5에서 전환할 때는 현재 배포 설정을 먼저 보존한다.
 
@@ -67,13 +69,23 @@ v5에서 전환할 때는 현재 배포 설정을 먼저 보존한다.
 npm run release:sepolia -- --archive-v5
 ```
 
-원장과 증명 키를 함께 준비할 때는 빌드 전에 `npm run zk:setup`을 실행한다. 기존 증명 키의 해시와 Sepolia Verifier 코드가 일치하면 배포 스크립트가 해당 Verifier를 재사용한다. 새 키로 빌드하면 해당 키의 Verifier를 배포한다.
+기존 Verifier를 재사용할 때는 새 체크아웃에서 배포본의 증명 키와 WASM을 아래 위치에 복사한다. `FINVERIC_ZK_DIR`을 설정했다면 `circuits/build` 대신 그 디렉터리를 쓴다. [배포 코드 대조](#배포-코드-대조)의 명령으로 같은 키의 Verifier 소스를 만든다. 기존 증명 키와 Sepolia Verifier 코드의 해시가 맞으면 스크립트가 기존 Verifier를 사용한다.
+
+```bash
+mkdir -p circuits/build/suitability_js
+cp deploy/sepolia/suitability.zkey circuits/build/suitability.zkey
+cp deploy/sepolia/suitability.wasm circuits/build/suitability_js/suitability.wasm
+```
+
+새 증명 키가 필요하면 빈 키 디렉터리에서 `npm run zk:setup`을 실행하고 해당 키의 Verifier를 배포한다. 키와 Verifier 소스를 준비한 뒤 다음 명령을 실행한다.
 
 ```bash
 npm run contracts:build
 npm run deploy:sepolia
 npm run release:sepolia
 ```
+
+배포자와 역할 주소에 필요한 테스트 ETH가 이미 있으면 `npm run deploy:sepolia -- --dry-run --skip-funding`으로 먼저 확인한다. 배포할 때는 위 `deploy:sepolia` 명령에 `-- --skip-funding`을 붙인다. 이 옵션은 기본 잔액 검사와 역할 주소 충전을 생략한다.
 
 `release:sepolia`는 `deploy/sepolia/`에 v6 배포 설정, 증명 키와 회로 WASM을 쓴다. 배포 설정과 증명 키의 해시가 일치해야 배포본을 만든다. Vercel 빌드는 Git에 커밋한 배포본을 사용한다. 웹은 현재 설정을 `/deployment.json`, 이전 설정을 `/deployment-v5.json`으로 제공한다. 개인키와 고객 원본은 별도 보관한다.
 
@@ -88,7 +100,7 @@ vercel deploy --prebuilt --prod
 
 빌드 설정은 `vercel.json`이 정한다. 설치는 `npm ci`를 쓴다. Node.js 버전은 22.x를 쓴다.
 
-`build:vercel`은 웹 페이지 네 개를 빌드한다. 이어서 `.vercel/output`을 [Build Output API v3](https://vercel.com/docs/build-output-api) 형식으로 만든다. API는 esbuild로 한 파일에 묶는다. 증명 키, WASM, 배포 설정을 함수 디렉터리에 함께 넣는다. 배포본이 없거나 증명 키가 다르면 빌드를 멈춘다.
+`build:vercel`은 웹 페이지 네 개를 빌드한다. 이어서 `.vercel/output`을 [Build Output API v3](https://vercel.com/docs/build-output-api) 형식으로 만든다. API는 esbuild로 한 파일에 묶는다. 증명 키, WASM, 배포 설정을 함수 디렉터리에 함께 넣는다. Sepolia 빌드에는 v6 배포본과 체인 ID 11155111의 v5 보관 설정이 필요하다. 필요한 파일이 없거나 증명 키가 배포 설정과 다르면 빌드를 멈춘다.
 
 ### 3. Upstash Redis
 
@@ -126,14 +138,15 @@ for role in DEPLOYER SELLER APPROVER CUSTOMER INFRASTRUCTURE; do
 done
 ```
 
-공개 시연 설정에서는 판매사 콘솔을 접근 코드 없이 열 수 있다. 원장 기록을 만드는 요청은 테스트 ETH와 Vercel·Upstash 한도를 쓴다. 역할 지갑 잔액이 줄면 다시 채운다. 증권사 앱 예시는 탭의 세션별로 자기 고객의 기록을 읽고 원본을 내려받는다. 감독기관 조회의 자료 범위는 [실행과 시연](runbook.md#검증-절차)을 따른다.
+공개 시연 설정에서는 판매사 콘솔을 접근 코드 없이 열 수 있다. 원장 기록을 만드는 요청은 테스트 ETH와 Vercel·Upstash 한도를 쓴다. 역할 지갑 잔액이 줄면 다시 채운다. 증권사 앱 예시와 감독기관에서 조회할 수 있는 자료는 [데이터 경계](prd.md#실제-데이터-경계와-증명-범위)를 따른다.
 
 ### 5. 배포 뒤 확인
 
 1. `/api/health`가 200, `ok: true`, 체인 ID 11155111을 돌려주는지 확인한다. `checks`의 `rpc`, `ledger`, `store`가 모두 `ok: true`여야 한다. 하나라도 실패하면 503과 실패 이유를 돌려준다.
 2. `/deployment.json`의 원장 버전과 주소가 v6 배포와 일치하는지 확인한다. `/deployment-v5.json`의 원장 버전과 주소는 [이전 배포 설정](../deploy/sepolia/deployment-v5.json)과 맞아야 한다.
-3. 증권사 앱 예시(`/channel/`)에서 등록한 상품을 확인한다. 감독기관 화면(`/auditor/`)에서 현재 원장의 판매 건을 대조한다. [기존 v5 판매 건](qa/2026-11-29.md#공개-배포-확인)도 판매 ID나 기존 증명서로 대조한다.
-4. `/api/docs`에서 접근 코드 없이 연동 API 목록이 열리는지 확인한다.
+3. 새 원장이 비어 있으면 [발표 순서](runbook.md#발표-순서)의 1단계에 따라 기준과 상품을 등록한다. 증권사 앱 예시(`/channel/`)에서 등록한 상품을 확인한다.
+4. 감독기관 화면(`/auditor/`)에서 현재 원장의 판매 건을 대조한다. [기존 v5 판매 건](qa/2026-12-02.md#원장-v6-배포-후-확인)도 판매 ID나 기존 증명서로 대조한다.
+5. `/api/docs`에서 접근 코드 없이 연동 API 목록이 열리는지 확인한다. 새 원장으로 전환하면 판매사 콘솔에서 연동 키를 새로 발급한다. 기존 키는 v5 원장 주소의 저장소에 남는다.
 
 새 진단·가입을 기록하는 점검은 [발표 순서](runbook.md#발표-순서)를 따른다. 관찰한 결과는 [QA 기록](qa/README.md#날짜별-기록)에 남긴다.
 
